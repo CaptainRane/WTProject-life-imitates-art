@@ -3,14 +3,16 @@
  *
  * Pure black (#000) projection output supporting:
  *  - Multiple independent corner-pinned frames via exact 2D projective homography (matrix3d)
+ *  - Live p5.js Generative Art per frame (emoji-raster driven by similarity + pixel distortion driven by person position)
+ *  - Smooth cross-fade painting transitions + live MoveNet skeleton overlay
  *  - Draggable corner pins + keyboard arrow fine-tuning + alignment grid
  *  - Persistent calibration (localStorage + PUT /api/calibration)
- *  - Smooth cross-fade painting transitions + live MoveNet skeleton overlay
- *  - Zero-latency sync with /projection via BroadcastChannel('lia-projection')
+ *  - PNG snapshot export (E key or Studio button)
  */
 
 import { cornersToMatrix3d, denormalizeCorners } from './homography.js';
 import { SKELETON_EDGES } from './pose-classifier.js';
+import { createPaintingArtSketch } from './p5-art-engine.js';
 
 const FRAME_W = 800;
 const FRAME_H = 1000;
@@ -24,6 +26,7 @@ const framesLayer = document.getElementById('frames-layer');
 const handlesLayer = document.getElementById('handles-layer');
 const stageHud = document.getElementById('stage-hud');
 const btnCalibrate = document.getElementById('hud-calibrate');
+const btnExport = document.getElementById('hud-export');
 const btnFullscreen = document.getElementById('hud-fullscreen');
 const btnHide = document.getElementById('hud-hide');
 const hudStatus = document.getElementById('hud-status');
@@ -36,14 +39,14 @@ if (isPreview) {
 let calibration = null;
 let matches = (window.__INITIAL_CURATED__ || []).map((p) => ({
   painting: p,
-  similarity: 0.75,
+  similarity: 0.45,
 }));
 let skeletons = [];
+let viewerFocus = { x: 0.5, y: 0.5 };
 let calibrating = false;
-let selectedPin = null; // { frameIdx, cornerIdx }
+let selectedPin = null;
 let saveTimer = null;
 
-// Track DOM elements per frame id for smooth cross-fade without recreating nodes
 const frameDomMap = new Map();
 
 function escapeHtml(str = '') {
@@ -89,22 +92,45 @@ function scheduleSaveCalibration() {
   }, 250);
 }
 
-/**
- * Create / synchronize DOM elements for each calibrated frame
- */
+function ensureArtSketch(entry, painting, artEffect, similarity) {
+  if (artEffect === 'none' || !window.p5) {
+    entry.artLayer.classList.add('hidden');
+    return;
+  }
+  entry.artLayer.classList.remove('hidden');
+
+  if (!entry.artSketch) {
+    entry.artSketch = createPaintingArtSketch(entry.artLayer, {
+      width: 480,
+      height: 600,
+      mode: artEffect,
+      similarity,
+      distortionStrength: calibration?.settings?.distortionStrength ?? 1.0,
+      useMouseFocus: false,
+      paintingUrl: painting.image || painting.thumb,
+      paintingTitle: painting.title,
+    });
+  } else {
+    entry.artSketch.setMode(artEffect);
+    entry.artSketch.setSimilarity(similarity);
+    entry.artSketch.setDistortionStrength(calibration?.settings?.distortionStrength ?? 1.0);
+    entry.artSketch.setPainting(painting.image || painting.thumb, painting.title);
+    entry.artSketch.setFocus(viewerFocus.x, viewerFocus.y);
+  }
+}
+
 function rebuildFrames() {
   if (!calibration?.frames) return;
   const activeIds = new Set(calibration.frames.map((f) => f.id));
 
-  // Remove deleted frames
   for (const [id, entry] of frameDomMap.entries()) {
     if (!activeIds.has(id)) {
+      entry.artSketch?.destroy();
       entry.root.remove();
       frameDomMap.delete(id);
     }
   }
 
-  // Create new frames
   for (const frame of calibration.frames) {
     if (!frameDomMap.has(frame.id)) {
       const el = document.createElement('div');
@@ -113,6 +139,7 @@ function rebuildFrames() {
       el.innerHTML = `
         <img class="img-layer img-back" alt="" />
         <img class="img-layer img-front" alt="" />
+        <div class="art-layer hidden"></div>
         <canvas class="skeleton-layer" width="${FRAME_W}" height="${FRAME_H}"></canvas>
         <div class="frame-caption">
           <strong class="cap-title"></strong>
@@ -128,6 +155,8 @@ function rebuildFrames() {
         root: el,
         imgBack: el.querySelector('.img-back'),
         imgFront: el.querySelector('.img-front'),
+        artLayer: el.querySelector('.art-layer'),
+        artSketch: null,
         skelCanvas: el.querySelector('.skeleton-layer'),
         skelCtx: el.querySelector('.skeleton-layer').getContext('2d'),
         caption: el.querySelector('.frame-caption'),
@@ -135,7 +164,7 @@ function rebuildFrames() {
         capSub: el.querySelector('.cap-sub'),
         calLabel: el.querySelector('.cal-label'),
         currentPaintingId: '',
-        currentSimilarity: 0.75,
+        currentSimilarity: 0.45,
       });
     } else {
       const entry = frameDomMap.get(frame.id);
@@ -147,9 +176,6 @@ function rebuildFrames() {
   rebuildHandles();
 }
 
-/**
- * Compute and apply exact CSS matrix3d() homographies for every frame
- */
 function applyAllTransforms() {
   if (!calibration?.frames) return;
   const sw = stageRoot.clientWidth || window.innerWidth;
@@ -161,7 +187,6 @@ function applyAllTransforms() {
     const pxCorners = denormalizeCorners(frame.corners, sw, sh);
     entry.root.style.transform = cornersToMatrix3d(FRAME_W, FRAME_H, pxCorners);
 
-    // Keep handles positioned right on top of corners
     for (let cIdx = 0; cIdx < 4; cIdx++) {
       const handle = handlesLayer.querySelector(
         `.corner-handle[data-frame="${fIdx}"][data-corner="${cIdx}"]`
@@ -174,9 +199,6 @@ function applyAllTransforms() {
   });
 }
 
-/**
- * Build draggable corner-pin handles when in calibration mode
- */
 function rebuildHandles() {
   handlesLayer.innerHTML = '';
   if (!calibrating || isPreview || !calibration?.frames) return;
@@ -195,7 +217,7 @@ function rebuildHandles() {
       btn.style.left = `${pt.x}px`;
       btn.style.top = `${pt.y}px`;
       btn.textContent = CORNER_TAGS[cIdx];
-      btn.title = `${frame.label} — hoek ${CORNER_TAGS[cIdx]} (sleep of gebruik pijltjestoetsen)`;
+      btn.title = `${frame.label} — hoek ${CORNER_TAGS[cIdx]}`;
 
       if (selectedPin && selectedPin.frameIdx === fIdx && selectedPin.cornerIdx === cIdx) {
         btn.classList.add('selected');
@@ -234,12 +256,10 @@ function rebuildHandles() {
   });
 }
 
-/**
- * Smooth cross-fade transition to matched painting for each frame
- */
 function updateFrameContent() {
   if (!calibration?.frames || !matches.length) return;
   const showCaption = calibration.settings?.showCaption !== false;
+  const artEffect = calibration.settings?.artEffect || 'emoji';
 
   calibration.frames.forEach((frame, idx) => {
     const entry = frameDomMap.get(frame.id);
@@ -249,16 +269,18 @@ function updateFrameContent() {
     if (!match?.painting) return;
 
     const p = match.painting;
-    entry.currentSimilarity = match.similarity ?? 0.75;
+    entry.currentSimilarity = match.similarity ?? 0.45;
     entry.caption.classList.toggle('hidden', !showCaption);
     entry.capTitle.textContent = p.title;
     entry.capSub.textContent = `${p.artist} · ${Math.round(entry.currentSimilarity * 100)}% match`;
 
+    // Update p5.js generative art overlay for this frame
+    ensureArtSketch(entry, p, artEffect, entry.currentSimilarity);
+
+    // Keep fallback high-res img layers synced (used when artEffect === 'none' or while loading)
     if (entry.currentPaintingId !== p.id) {
       entry.currentPaintingId = p.id;
       const nextSrc = p.image || p.thumb;
-
-      // Cross-fade: move old front image to back, fade in new image on front
       if (entry.imgFront.src) {
         entry.imgBack.src = entry.imgFront.src;
       }
@@ -278,9 +300,6 @@ function updateFrameContent() {
   drawSkeletonOverlays();
 }
 
-/**
- * Render live MoveNet skeleton overlay on top of each projected painting (Doel 5!)
- */
 function drawSkeletonOverlays() {
   if (!calibration?.frames) return;
   const mode = calibration.settings?.skeletonMode || 'auto';
@@ -290,6 +309,9 @@ function drawSkeletonOverlays() {
     const entry = frameDomMap.get(frame.id);
     if (!entry) continue;
 
+    // Also keep p5 distortion focus synced with viewer's live body position
+    entry.artSketch?.setFocus(viewerFocus.x, viewerFocus.y);
+
     const { skelCtx: c, skelCanvas, currentSimilarity } = entry;
     c.clearRect(0, 0, FRAME_W, FRAME_H);
 
@@ -298,7 +320,6 @@ function drawSkeletonOverlays() {
       continue;
     }
 
-    // In 'auto' mode, the glowing skeleton gently dissolves as your pose approaches 100% match
     const dynamicOpacity =
       mode === 'auto'
         ? Math.max(0.18, baseOpacity * (1.15 - currentSimilarity * 0.75))
@@ -309,7 +330,6 @@ function drawSkeletonOverlays() {
       const kps = skel.keypoints || {};
       const color = skel.color || '#f4d35e';
 
-      // Soft outer glow
       c.save();
       c.strokeStyle = color;
       c.shadowColor = color;
@@ -326,7 +346,6 @@ function drawSkeletonOverlays() {
       }
       c.stroke();
 
-      // Glowing joints
       for (const pt of Object.values(kps)) {
         c.fillStyle = '#ffffff';
         c.beginPath();
@@ -338,6 +357,14 @@ function drawSkeletonOverlays() {
   }
 }
 
+function exportPrimaryFramePng() {
+  if (!calibration?.frames?.length) return;
+  const firstEntry = frameDomMap.get(calibration.frames[0].id);
+  if (firstEntry?.artSketch) {
+    firstEntry.artSketch.exportPng(`life-imitates-art-stage-${firstEntry.currentPaintingId || 'export'}`);
+  }
+}
+
 function toggleCalibrate(forceState = null) {
   if (isPreview) return;
   calibrating = forceState !== null ? forceState : !calibrating;
@@ -345,13 +372,13 @@ function toggleCalibrate(forceState = null) {
   btnCalibrate.classList.toggle('active', calibrating);
   btnCalibrate.textContent = calibrating ? 'Stop kalibratie (C)' : 'Kalibreer kaders (C)';
   hudStatus.textContent = calibrating
-    ? 'Kalibratie actief — sleep de 4 hoekpunten op je fysieke kaders (pijltjes = fijn afstellen)'
-    : 'Projectiemodus actief (druk C om te kalibreren, F voor fullscreen, H om balk te verbergen)';
+    ? 'Kalibratie actief — sleep de 4 hoekpunten (pijltjes = fijn afstellen)'
+    : 'Projectiemodus actief (C = kalibreer, E = export PNG, F = fullscreen, H = verberg balk)';
   rebuildHandles();
 }
 
-// HUD & Keyboard controls
 btnCalibrate?.addEventListener('click', () => toggleCalibrate());
+btnExport?.addEventListener('click', exportPrimaryFramePng);
 btnFullscreen?.addEventListener('click', () => {
   if (!document.fullscreenElement) {
     document.documentElement.requestFullscreen?.().catch(() => {});
@@ -368,6 +395,8 @@ window.addEventListener('keydown', (e) => {
   const key = e.key.toLowerCase();
   if (key === 'c') {
     toggleCalibrate();
+  } else if (key === 'e') {
+    exportPrimaryFramePng();
   } else if (key === 'f') {
     btnFullscreen.click();
   } else if (key === 'h') {
@@ -388,7 +417,6 @@ window.addEventListener('keydown', (e) => {
 
 window.addEventListener('resize', applyAllTransforms);
 
-// Real-time sync from Projection Control Studio
 channel.addEventListener('message', (ev) => {
   const msg = ev.data || {};
   if (msg.type === 'scene') {
@@ -403,12 +431,14 @@ channel.addEventListener('message', (ev) => {
     if (Array.isArray(msg.skeletons)) {
       skeletons = msg.skeletons;
     }
+    if (msg.focus) {
+      viewerFocus = msg.focus;
+    }
     updateFrameContent();
   } else if (msg.type === 'skeletons') {
-    if (Array.isArray(msg.skeletons)) {
-      skeletons = msg.skeletons;
-      drawSkeletonOverlays();
-    }
+    if (Array.isArray(msg.skeletons)) skeletons = msg.skeletons;
+    if (msg.focus) viewerFocus = msg.focus;
+    drawSkeletonOverlays();
   } else if (msg.type === 'calibration' && msg.calibration) {
     calibration = msg.calibration;
     rebuildFrames();
@@ -416,9 +446,20 @@ channel.addEventListener('message', (ev) => {
     updateFrameContent();
   } else if (msg.type === 'toggle-calibrate') {
     toggleCalibrate();
+  } else if (msg.type === 'export-png') {
+    if (!isPreview) exportPrimaryFramePng();
   }
 });
 
-// Boot
-await loadCalibration();
-channel.postMessage({ type: 'stage-ready' });
+// Boot (wait briefly for deferred p5.min.js if needed)
+async function boot() {
+  let tries = 0;
+  while (!window.p5 && tries < 40) {
+    await new Promise((r) => setTimeout(r, 80));
+    tries++;
+  }
+  await loadCalibration();
+  channel.postMessage({ type: 'stage-ready' });
+}
+
+boot();

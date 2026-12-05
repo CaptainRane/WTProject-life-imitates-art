@@ -333,6 +333,39 @@ pagesRouter.get('/projection/stage', async (_req, res, next) => {
   }
 });
 
+// Continuous Hallway TV + Webcam Kiosk Mode (auto-starts MoveNet + p5.js emoji/distortion)
+pagesRouter.get('/kiosk', async (_req, res, next) => {
+  try {
+    const curated = (await knowledgeGraph.searchPaintings({ curatedOnly: true, limit: 30 })).exactMatches;
+    res.render('kiosk', {
+      pageTitle: 'Life Imitates Art — TV-Gang Kiosk',
+      curated,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Interactive Generative Art Studio (p5.js emoji mosaic & pixel distortion on all 152 paintings)
+pagesRouter.get('/art', async (req, res, next) => {
+  try {
+    const paintings = (await knowledgeGraph.searchPaintings({ limit: 200 })).exactMatches;
+    const requestedId = String(req.query.painting || '');
+    const selected =
+      (requestedId && knowledgeGraph.getPaintingById(requestedId)) ||
+      paintings[0];
+
+    res.render('art-studio', {
+      pageTitle: 'p5.js Generative Art Studio',
+      activeNav: 'art',
+      paintings,
+      selected,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Roadmap & 6 Topics Tracker (revised after lecturer feedback; SOLID removed)
 pagesRouter.get('/roadmap', (_req, res) => {
   const stats = knowledgeGraph.getStats();

@@ -127,6 +127,8 @@ const DEFAULT_CALIBRATION = {
     skeletonOpacity: 0.78,
     showCaption: true,
     mirrorCamera: true,
+    artEffect: 'emoji',
+    distortionStrength: 1.0,
   },
   frames: [
     {
@@ -181,6 +183,7 @@ function sanitizeCalibration(payload) {
 
   const s = payload?.settings || {};
   const skeletonMode = ['auto', 'always', 'off'].includes(s.skeletonMode) ? s.skeletonMode : 'auto';
+  const artEffect = ['emoji', 'distortion', 'combined', 'none'].includes(s.artEffect) ? s.artEffect : 'emoji';
   return {
     version: 1,
     updatedAt: new Date().toISOString(),
@@ -189,6 +192,8 @@ function sanitizeCalibration(payload) {
       skeletonOpacity: Math.min(1, Math.max(0, Number(s.skeletonOpacity ?? 0.78))),
       showCaption: s.showCaption !== false,
       mirrorCamera: s.mirrorCamera !== false,
+      artEffect,
+      distortionStrength: Math.min(2.5, Math.max(0, Number(s.distortionStrength ?? 1.0))),
     },
     frames,
   };

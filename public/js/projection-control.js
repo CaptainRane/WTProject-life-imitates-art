@@ -43,10 +43,13 @@ const cameraPlaceholder = document.getElementById('camera-placeholder');
 const detectedPosesList = document.getElementById('detected-poses-list');
 
 const optMirror = document.getElementById('opt-mirror');
+const cameraSelect = document.getElementById('camera-select');
+const optArtEffect = document.getElementById('opt-art-effect');
 const optSkeletonMode = document.getElementById('opt-skeleton-mode');
 const optSkeletonOpacity = document.getElementById('opt-skeleton-opacity');
 const optSkeletonOpacityVal = document.getElementById('opt-skeleton-opacity-val');
 const optShowCaption = document.getElementById('opt-show-caption');
+const btnStageExport = document.getElementById('btn-stage-export');
 
 const simPersons = document.getElementById('sim-persons');
 const simPersonsVal = document.getElementById('sim-persons-val');
@@ -124,11 +127,48 @@ async function saveCalibration() {
 function syncSettingsUI() {
   const s = calibration?.settings || {};
   optMirror.checked = s.mirrorCamera !== false;
+  if (optArtEffect) optArtEffect.value = s.artEffect || 'emoji';
   optSkeletonMode.value = s.skeletonMode || 'auto';
   const opPct = Math.round((s.skeletonOpacity ?? 0.78) * 100);
   optSkeletonOpacity.value = String(opPct);
   optSkeletonOpacityVal.textContent = `${opPct}%`;
   optShowCaption.checked = s.showCaption !== false;
+}
+
+async function populateCameras() {
+  if (!cameraSelect || !navigator.mediaDevices?.enumerateDevices) return;
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const cams = devices.filter((d) => d.kind === 'videoinput');
+    const savedId = localStorage.getItem('lia-camera-id') || '';
+    cameraSelect.innerHTML =
+      '<option value="">Standaard webcam</option>' +
+      cams
+        .map(
+          (c, i) =>
+            `<option value="${escapeHtml(c.deviceId)}" ${c.deviceId === savedId ? 'selected' : ''}>${escapeHtml(c.label || `Camera ${i + 1}`)}</option>`
+        )
+        .join('');
+  } catch {
+    // Ignore permission errors before first getUserMedia
+  }
+}
+
+function computeViewerFocus(skeletons) {
+  if (!skeletons?.length) return { x: 0.5, y: 0.5 };
+  let sumX = 0;
+  let sumY = 0;
+  let n = 0;
+  for (const sk of skeletons) {
+    const kp = sk.keypoints || {};
+    const pt = kp.nose || kp.left_shoulder || kp.right_shoulder || kp.left_hip;
+    if (pt) {
+      sumX += pt.x;
+      sumY += pt.y;
+      n++;
+    }
+  }
+  return n > 0 ? { x: sumX / n, y: sumY / n } : { x: 0.5, y: 0.5 };
 }
 
 function renderFramesList() {
@@ -251,6 +291,7 @@ function broadcastState(sceneMeta = null) {
     calibration,
     matches: latestMatches.slice(0, 8),
     skeletons: latestSkeletons,
+    focus: computeViewerFocus(latestSkeletons),
     scene: sceneMeta,
   });
 }
@@ -451,10 +492,11 @@ async function detectionLoop() {
       drawCameraFrame(rawPoses, scene.perPerson);
       updateDetectedUI(scene.poses, scene.personCount, scene.groupSize);
 
-      // Push live skeletons continuously to the projector stage
+      // Push live skeletons + person center position continuously to the projector stage
       channel.postMessage({
         type: 'skeletons',
         skeletons: latestSkeletons,
+        focus: computeViewerFocus(latestSkeletons),
         scene: { poses: scene.poses, personCount: scene.personCount, groupSize: scene.groupSize },
       });
 
@@ -508,10 +550,16 @@ async function startWebcam() {
     }
 
     setStatus('Webcam wordt geopend…', 'loading');
+    const chosenDeviceId = cameraSelect?.value || localStorage.getItem('lia-camera-id') || '';
+    const videoConstraints = chosenDeviceId
+      ? { deviceId: { ideal: chosenDeviceId }, width: { ideal: 640 }, height: { ideal: 480 } }
+      : { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' };
+
     stream = await navigator.mediaDevices.getUserMedia({
-      video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+      video: videoConstraints,
       audio: false,
     });
+    await populateCameras();
     video.srcObject = stream;
     await video.play();
 
@@ -611,6 +659,24 @@ optMirror?.addEventListener('change', () => {
   saveCalibration();
 });
 
+cameraSelect?.addEventListener('change', () => {
+  localStorage.setItem('lia-camera-id', cameraSelect.value);
+  if (webcamActive) {
+    stopWebcam();
+    startWebcam();
+  }
+});
+
+optArtEffect?.addEventListener('change', () => {
+  if (!calibration) return;
+  calibration.settings.artEffect = optArtEffect.value;
+  saveCalibration();
+});
+
+btnStageExport?.addEventListener('click', () => {
+  channel.postMessage({ type: 'export-png' });
+});
+
 optSkeletonMode?.addEventListener('change', () => {
   if (!calibration) return;
   calibration.settings.skeletonMode = optSkeletonMode.value;
@@ -660,5 +726,6 @@ channel.addEventListener('message', (ev) => {
 });
 
 // Initialize
+await populateCameras();
 await loadCalibration();
 runSimulation();

@@ -9,6 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/style.css" />
   <link rel="stylesheet" href="/css/projection.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/p5@1.11.3/lib/p5.min.js"></script>
 </head>
 <body class="stage-body">
   <div id="stage-root">
@@ -19,6 +20,7 @@
   <!-- Floating HUD (hidden in ?preview=1 or with H key) -->
   <div id="stage-hud">
     <button type="button" id="hud-calibrate">Kalibreer kaders (C)</button>
+    <button type="button" id="hud-export">Exporteer PNG (E)</button>
     <button type="button" id="hud-fullscreen">Fullscreen (F)</button>
     <button type="button" id="hud-hide">Verberg balk (H)</button>
     <span class="hud-hint" id="hud-status">Wacht op Projectie Studio… (sleep hoekpunten of gebruik pijltjestoetsen)</span>

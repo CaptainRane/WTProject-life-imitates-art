@@ -5,7 +5,9 @@
     "skeletonMode": "auto",
     "skeletonOpacity": 0.78,
     "showCaption": true,
-    "mirrorCamera": true
+    "mirrorCamera": true,
+    "artEffect": "emoji",
+    "distortionStrength": 1.0
   },
   "frames": [
     {

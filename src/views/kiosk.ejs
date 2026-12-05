@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><%= pageTitle %></title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/projection.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/p5@1.11.3/lib/p5.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@2.1.3/dist/pose-detection.min.js"></script>
+</head>
+<body class="kiosk-body">
+  <div id="kiosk-root">
+    <!-- Full-bleed p5.js Generative Art Canvas -->
+    <div id="kiosk-art-host"></div>
+
+    <!-- Subtle Skeleton Overlay drawn directly over the main TV artwork when someone moves -->
+    <canvas id="kiosk-main-skel"></canvas>
+
+    <!-- Auto-hiding Top Control Bar (move mouse to reveal) -->
+    <div id="kiosk-toolbar">
+      <div class="kiosk-brand">
+        <strong>Life Imitates Art</strong>
+        <span class="kiosk-badge" id="kiosk-cam-status">Webcam starten…</span>
+      </div>
+      <div class="kiosk-tools">
+        <select id="kiosk-camera-select" class="mode-select" title="Kies webcam">
+          <option value="">Standaard webcam</option>
+        </select>
+        <select id="kiosk-effect-select" class="mode-select" title="Generatief effect">
+          <option value="emoji" selected>1 · Emoji-raster</option>
+          <option value="distortion">2 · Pixel Distortion</option>
+          <option value="combined">3 · Emoji + Distortion</option>
+          <option value="none">4 · Origineel</option>
+        </select>
+        <button type="button" id="kiosk-pip-btn">PiP: Skelet (P)</button>
+        <button type="button" id="kiosk-export-btn">PNG (E)</button>
+        <button type="button" id="kiosk-fs-btn">Fullscreen (F)</button>
+        <a href="/projection" class="kiosk-link">Studio</a>
+      </div>
+    </div>
+
+    <!-- Museum Wall Plaque (Bottom Left) -->
+    <div id="kiosk-plaque">
+      <div class="plaque-eyebrow">
+        <span id="kiosk-live-pill">Stap voor de camera en doe een schilderij na</span>
+        <span class="mono" id="kiosk-fps-pill"></span>
+      </div>
+      <h1 id="kiosk-title"><%= curated[0]?.title || 'Life Imitates Art' %></h1>
+      <p id="kiosk-artist"><%= curated[0]?.artist || '' %> · <%= curated[0]?.year || '' %></p>
+      <div class="plaque-progress-row">
+        <div class="plaque-bar"><div id="kiosk-score-fill" style="width:35%"></div></div>
+        <span class="mono" id="kiosk-score-label">35%</span>
+      </div>
+      <div id="kiosk-tags" class="plaque-tags"></div>
+    </div>
+
+    <!-- Discreet Corner PiP (Bottom Right: Privacy Skeleton by default!) -->
+    <div id="kiosk-pip">
+      <video id="kiosk-video" playsinline muted></video>
+      <canvas id="kiosk-pip-canvas" width="320" height="240"></canvas>
+      <div class="pip-footer">
+        <span id="kiosk-pip-count">0 personen</span>
+        <span class="muted">Privacy-skelet</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.__KIOSK_CURATED__ = <%- JSON.stringify(curated.map(p => ({
+      id: p.id,
+      title: p.title,
+      artist: p.artist,
+      year: p.year,
+      image: p.image,
+      thumb: p.thumb,
+      poseNote: p.poseNote,
+      groupSize: p.groupSize,
+      poses: p.poses
+    }))) %>;
+  </script>
+  <script type="module" src="/js/kiosk.js"></script>
+</body>
+</html>

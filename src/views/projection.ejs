@@ -23,7 +23,8 @@ const extraHead = `
         <button type="button" id="btn-start-cam" class="btn btn-primary">Start Webcam + MoveNet</button>
         <button type="button" id="btn-stop-cam" class="btn btn-ghost hidden">Stop Webcam</button>
         <button type="button" id="btn-open-stage" class="btn btn-outline">Open Projector Venster ↗</button>
-        <button type="button" id="btn-toggle-cal" class="btn btn-outline">Kalibratie op Projector</button>
+        <a href="/kiosk" target="_blank" class="btn btn-outline">TV-Gang Kiosk ↗</a>
+        <button type="button" id="btn-toggle-cal" class="btn btn-outline">Kalibratie</button>
       </div>
     </div>
 
@@ -47,10 +48,15 @@ const extraHead = `
       <div class="studio-card">
         <div class="studio-card-head">
           <h2>1. Camera &amp; MoveNet MultiPose</h2>
-          <label class="inline-check">
-            <input type="checkbox" id="opt-mirror" checked />
-            <span>Spiegel camera</span>
-          </label>
+          <div class="mini-actions" style="align-items:center;">
+            <select id="camera-select" class="cam-select" title="Kies webcam">
+              <option value="">Standaard webcam</option>
+            </select>
+            <label class="inline-check">
+              <input type="checkbox" id="opt-mirror" checked />
+              <span>Spiegel</span>
+            </label>
+          </div>
         </div>
 
         <div class="camera-stage" id="camera-stage">
@@ -127,6 +133,16 @@ const extraHead = `
 
         <div class="overlay-controls">
           <div class="facet-group">
+            <label for="opt-art-effect">p5.js Generatief Effect</label>
+            <select id="opt-art-effect">
+              <option value="emoji" selected>Emoji-raster (pose → scherpte)</option>
+              <option value="distortion">Pixel Distortion (persoon-positie)</option>
+              <option value="combined">Emoji + Pixel Distortion</option>
+              <option value="none">Uit (alleen schilderij)</option>
+            </select>
+          </div>
+
+          <div class="facet-group">
             <label for="opt-skeleton-mode">Skelet-overlay op projectie</label>
             <select id="opt-skeleton-mode">
               <option value="auto" selected>Auto (vervaagt bij sterke match)</option>
@@ -140,11 +156,12 @@ const extraHead = `
             <input type="range" id="opt-skeleton-opacity" min="0" max="100" value="78" />
           </div>
 
-          <div class="facet-group" style="display:flex; align-items:flex-end;">
-            <label class="checkbox-pill" style="width:100%;">
+          <div class="facet-group" style="display:flex; align-items:flex-end; gap:0.5rem;">
+            <label class="checkbox-pill" style="flex:1;">
               <input type="checkbox" id="opt-show-caption" checked />
-              <span>Titel &amp; score tonen in kader</span>
+              <span>Titel tonen</span>
             </label>
+            <button type="button" id="btn-stage-export" class="btn btn-outline btn-sm" title="Download huidige projectie als PNG">PNG</button>
           </div>
         </div>
 

@@ -78,7 +78,8 @@ const extraHead = `<script type="application/ld+json">${JSON.stringify(painting.
       <% } %>
 
       <div class="action-row">
-        <a href="/blog/new?painting=<%= painting.id %>" class="btn btn-primary">Schrijf blogpost over dit werk</a>
+        <a href="/art?painting=<%= painting.id %>" class="btn btn-primary">Open in p5.js Art Studio</a>
+        <a href="/blog/new?painting=<%= painting.id %>" class="btn btn-outline">Schrijf blogpost</a>
         <a href="/paintings/<%= painting.id %>.ttl" class="btn btn-outline">RDF (.ttl)</a>
         <a href="/paintings/<%= painting.id %>.jsonld" class="btn btn-outline">JSON-LD</a>
       </div>
