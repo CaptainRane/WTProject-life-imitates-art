@@ -304,6 +304,35 @@ pagesRouter.get('/sparql-explorer', (_req, res) => {
   });
 });
 
+// Interactive Projection Mapping — Control Studio (webcam + MoveNet + live Comunica matching)
+pagesRouter.get('/projection', async (_req, res, next) => {
+  try {
+    const stats = knowledgeGraph.getStats();
+    const curated = (await knowledgeGraph.searchPaintings({ curatedOnly: true, limit: 30 })).exactMatches;
+    res.render('projection', {
+      pageTitle: 'Interactive Projection Mapping — Studio',
+      activeNav: 'projection',
+      stats,
+      curated,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Interactive Projection Mapping — Fullscreen Projector Stage (pure black, corner-pin frames)
+pagesRouter.get('/projection/stage', async (_req, res, next) => {
+  try {
+    const curated = (await knowledgeGraph.searchPaintings({ curatedOnly: true, limit: 30 })).exactMatches;
+    res.render('projection-stage', {
+      pageTitle: 'Projector Stage — Life Imitates Art',
+      curated,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Roadmap & 6 Topics Tracker (revised after lecturer feedback; SOLID removed)
 pagesRouter.get('/roadmap', (_req, res) => {
   const stats = knowledgeGraph.getStats();

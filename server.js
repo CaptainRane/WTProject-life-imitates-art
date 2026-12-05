@@ -71,6 +71,8 @@ async function start() {
     console.log(`\n=========================================================`);
     console.log(`  Life Imitates Art (Comunica + Wikidata) op http://localhost:${PORT}`);
     console.log(`  - Virtueel Museum   : http://localhost:${PORT}/`);
+    console.log(`  - Projectie Studio  : http://localhost:${PORT}/projection`);
+    console.log(`  - Projector Stage   : http://localhost:${PORT}/projection/stage`);
     console.log(`  - Kunstblog         : http://localhost:${PORT}/blog`);
     console.log(`  - RSS 2.0 Feed      : http://localhost:${PORT}/rss.xml`);
     console.log(`  - SPARQL Explorer   : http://localhost:${PORT}/sparql-explorer`);

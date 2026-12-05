@@ -117,6 +117,113 @@ apiRouter.get('/api/stats', (_req, res) => {
 });
 
 /**
+ * Projection Mapping Corner-Pin Calibration persistence (data/calibration.json)
+ */
+const CALIBRATION_PATH = path.join(DATA_DIR, 'calibration.json');
+const DEFAULT_CALIBRATION = {
+  version: 1,
+  settings: {
+    skeletonMode: 'auto',
+    skeletonOpacity: 0.78,
+    showCaption: true,
+    mirrorCamera: true,
+  },
+  frames: [
+    {
+      id: 'kader-1',
+      label: 'Kader 1 — Beste match',
+      color: '#e06d53',
+      matchRank: 0,
+      corners: [
+        { x: 0.06, y: 0.1 },
+        { x: 0.47, y: 0.1 },
+        { x: 0.47, y: 0.88 },
+        { x: 0.06, y: 0.88 },
+      ],
+    },
+    {
+      id: 'kader-2',
+      label: 'Kader 2 — Tweede match',
+      color: '#4ea8b8',
+      matchRank: 1,
+      corners: [
+        { x: 0.53, y: 0.12 },
+        { x: 0.94, y: 0.12 },
+        { x: 0.94, y: 0.86 },
+        { x: 0.53, y: 0.86 },
+      ],
+    },
+  ],
+};
+
+function sanitizeCalibration(payload) {
+  const framesIn = Array.isArray(payload?.frames) ? payload.frames : [];
+  if (framesIn.length === 0 || framesIn.length > 8) {
+    throw new Error('Er moeten tussen 1 en 8 kaders in de kalibratie zitten.');
+  }
+
+  const clamp01 = (v) => Math.min(1.15, Math.max(-0.15, Number(v)));
+  const frames = framesIn.map((f, idx) => {
+    if (!Array.isArray(f.corners) || f.corners.length !== 4) {
+      throw new Error(`Kader ${idx + 1} moet exact 4 hoekpunten bevatten.`);
+    }
+    return {
+      id: String(f.id || `kader-${idx + 1}`).replace(/[^a-zA-Z0-9_-]/g, ''),
+      label: String(f.label || `Kader ${idx + 1}`).slice(0, 60),
+      color: /^#[0-9a-fA-F]{6}$/.test(f.color || '') ? f.color : '#e06d53',
+      matchRank: Math.max(0, Math.min(14, Number(f.matchRank ?? idx) || 0)),
+      corners: f.corners.map((c) => ({
+        x: Number(clamp01(c.x).toFixed(5)),
+        y: Number(clamp01(c.y).toFixed(5)),
+      })),
+    };
+  });
+
+  const s = payload?.settings || {};
+  const skeletonMode = ['auto', 'always', 'off'].includes(s.skeletonMode) ? s.skeletonMode : 'auto';
+  return {
+    version: 1,
+    updatedAt: new Date().toISOString(),
+    settings: {
+      skeletonMode,
+      skeletonOpacity: Math.min(1, Math.max(0, Number(s.skeletonOpacity ?? 0.78))),
+      showCaption: s.showCaption !== false,
+      mirrorCamera: s.mirrorCamera !== false,
+    },
+    frames,
+  };
+}
+
+apiRouter.get('/api/calibration', async (_req, res) => {
+  try {
+    const raw = await fs.readFile(CALIBRATION_PATH, 'utf8');
+    return res.json(JSON.parse(raw));
+  } catch {
+    return res.json(DEFAULT_CALIBRATION);
+  }
+});
+
+apiRouter.put('/api/calibration', async (req, res) => {
+  try {
+    const clean = sanitizeCalibration(req.body);
+    await fs.writeFile(CALIBRATION_PATH, JSON.stringify(clean, null, 2), 'utf8');
+    return res.json(clean);
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+});
+
+apiRouter.post('/api/calibration/reset', async (_req, res, next) => {
+  try {
+    const fresh = { ...DEFAULT_CALIBRATION, updatedAt: new Date().toISOString() };
+    await fs.writeFile(CALIBRATION_PATH, JSON.stringify(fresh, null, 2), 'utf8');
+    return res.json(fresh);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
  * Individual Painting Linked Data endpoints (Content Negotiation + explicit extensions)
  */
 apiRouter.get('/paintings/:id.ttl', async (req, res, next) => {

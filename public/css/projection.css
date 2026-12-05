@@ -1,0 +1,546 @@
+/* ==========================================================================
+   Life Imitates Art — Projection Studio & Fullscreen Projector Stage Styles
+   ========================================================================== */
+
+.proj-hero {
+  padding: 2rem 0 1.3rem;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(180deg, #efe8db 0%, var(--bg) 100%);
+}
+
+.proj-status-strip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.65rem 1rem;
+  font-size: 0.86rem;
+}
+
+.status-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-weight: 500;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #a9a295;
+  display: inline-block;
+}
+.dot-live { background: #22a055; box-shadow: 0 0 0 4px rgba(34, 160, 85, 0.2); }
+.dot-loading { background: #d9822b; }
+.dot-error { background: #c53030; }
+
+.status-metrics {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.proj-workspace {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: 1.4rem;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .proj-workspace { grid-template-columns: 1fr; }
+}
+
+.proj-col {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.studio-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.15rem;
+  box-shadow: var(--shadow);
+}
+
+.studio-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.85rem;
+}
+
+.studio-card-head h2 {
+  font-size: 1.35rem;
+  margin: 0;
+}
+
+.inline-check {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.camera-stage {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: #141311;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid #2b2926;
+}
+
+.camera-stage video {
+  display: none;
+}
+
+.camera-stage canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.camera-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 1.5rem;
+  color: #efeae0;
+  background: radial-gradient(circle at center, #25221e 0%, #11100e 100%);
+}
+
+.camera-placeholder p { margin: 0.25rem 0; max-width: 38ch; }
+.camera-placeholder .muted { color: #b6afa2; font-size: 0.88rem; }
+
+.detected-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.86rem;
+}
+
+.preset-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 1rem;
+}
+
+.sim-controls {
+  display: grid;
+  gap: 0.9rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+
+.sim-slider-row {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.88rem;
+}
+
+.sim-slider-row input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.sim-poses-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.45rem;
+}
+
+.pose-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.38rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.pose-toggle input { accent-color: var(--accent); }
+
+/* Embedded Projector Stage Preview */
+.stage-preview-wrap {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 2px solid #2b2926;
+  margin-bottom: 1rem;
+}
+
+.stage-preview-wrap iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+.overlay-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+}
+
+.mini-actions {
+  display: flex;
+  gap: 0.45rem;
+}
+
+.btn-sm {
+  padding: 0.35rem 0.7rem;
+  font-size: 0.8rem;
+}
+
+.frames-list {
+  display: grid;
+  gap: 0.45rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.frame-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.85rem;
+  padding: 0.4rem 0.6rem;
+  background: var(--bg);
+  border-radius: 7px;
+}
+
+.frame-row .frame-del {
+  margin-left: auto;
+  color: var(--error);
+}
+
+.frame-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+/* Matches List */
+.matches-list {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.match-row {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.55rem;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.match-row.match-top {
+  border-color: var(--accent);
+  background: #fcf6f3;
+}
+
+.match-row img {
+  width: 64px;
+  height: 52px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.match-title-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.match-bar-track {
+  height: 6px;
+  background: var(--surface-alt);
+  border-radius: 999px;
+  overflow: hidden;
+  margin: 0.32rem 0;
+}
+
+.match-bar-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.match-meta-line {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+.match-meta-line .pin-btn {
+  margin-left: auto;
+  font-size: 0.78rem;
+}
+
+/* Cheat Sheet Grid */
+.cheat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 0.8rem;
+}
+
+.cheat-card {
+  display: grid;
+  grid-template-columns: 60px 1fr;
+  gap: 0.7rem;
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.55rem;
+  color: var(--ink);
+  text-decoration: none !important;
+  transition: border-color 0.15s ease;
+}
+
+.cheat-card:hover { border-color: var(--accent); }
+
+.cheat-card img {
+  width: 60px;
+  height: 60px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.cheat-card strong {
+  display: block;
+  font-size: 0.88rem;
+  line-height: 1.25;
+  margin-bottom: 0.25rem;
+}
+
+.cheat-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+/* ==========================================================================
+   FULLSCREEN PROJECTOR STAGE (/projection/stage)
+   Pure #000 black background so ONLY the calibrated frames emit projector light!
+   ========================================================================== */
+
+body.stage-body {
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: #000000;
+  color: #ffffff;
+  font-family: var(--font-sans);
+  user-select: none;
+}
+
+#stage-root {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  background: #000000;
+  overflow: hidden;
+}
+
+.mapped-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 800px;
+  height: 1000px;
+  transform-origin: 0 0;
+  overflow: hidden;
+  background: #0b0a09;
+  will-change: transform;
+}
+
+.mapped-frame .img-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity 0.65s ease, transform 0.8s ease;
+}
+
+.mapped-frame .img-layer.fading-out {
+  opacity: 0;
+  transform: scale(1.03);
+}
+
+.mapped-frame .skeleton-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+
+.mapped-frame .frame-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 18px 22px;
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0) 100%);
+  color: #f7f4ee;
+  pointer-events: none;
+}
+
+.mapped-frame .frame-caption strong {
+  display: block;
+  font-family: var(--font-serif);
+  font-size: 26px;
+  line-height: 1.1;
+}
+
+.mapped-frame .frame-caption span {
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* Calibration Grid & Corner-Pin Handles */
+.cal-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: none;
+  border: 4px solid var(--frame-color, #e06d53);
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.25) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.25) 1px, transparent 1px);
+  background-size: 100px 100px;
+}
+
+.calibrating .cal-grid {
+  display: block;
+}
+
+.cal-grid::before,
+.cal-grid::after {
+  content: '';
+  position: absolute;
+  background: rgba(255, 255, 255, 0.55);
+}
+.cal-grid::before { left: 50%; top: 0; bottom: 0; width: 2px; }
+.cal-grid::after { top: 50%; left: 0; right: 0; height: 2px; }
+
+.cal-label {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  background: rgba(0, 0, 0, 0.8);
+  color: #fff;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 16px;
+  font-weight: 600;
+  border-left: 4px solid var(--frame-color, #e06d53);
+}
+
+#handles-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 30;
+}
+
+.corner-handle {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  margin-left: -13px;
+  margin-top: -13px;
+  border-radius: 50%;
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.7), 0 4px 12px rgba(0, 0, 0, 0.5);
+  cursor: grab;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  font-size: 9px;
+  font-weight: 700;
+  color: #fff;
+  touch-action: none;
+}
+
+.corner-handle:active {
+  cursor: grabbing;
+  transform: scale(1.2);
+}
+
+.corner-handle.selected {
+  outline: 3px solid #ffe066;
+}
+
+/* Floating Stage HUD (hidden in preview or with H key) */
+#stage-hud {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  background: rgba(20, 19, 17, 0.88);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  padding: 0.45rem 0.9rem;
+  font-size: 0.82rem;
+  transition: opacity 0.25s ease;
+}
+
+#stage-hud button {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+#stage-hud button:hover { background: rgba(255, 255, 255, 0.22); }
+#stage-hud button.active { background: #9c3b28; border-color: #e06d53; }
+#stage-hud .hud-hint { color: #b9b1a4; font-size: 0.76rem; }

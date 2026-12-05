@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-05T12:00:00.000Z",
+  "settings": {
+    "skeletonMode": "auto",
+    "skeletonOpacity": 0.78,
+    "showCaption": true,
+    "mirrorCamera": true
+  },
+  "frames": [
+    {
+      "id": "kader-1",
+      "label": "Kader 1 — Beste match",
+      "color": "#e06d53",
+      "matchRank": 0,
+      "corners": [
+        { "x": 0.06, "y": 0.10 },
+        { "x": 0.47, "y": 0.10 },
+        { "x": 0.47, "y": 0.88 },
+        { "x": 0.06, "y": 0.88 }
+      ]
+    },
+    {
+      "id": "kader-2",
+      "label": "Kader 2 — Tweede match",
+      "color": "#4ea8b8",
+      "matchRank": 1,
+      "corners": [
+        { "x": 0.53, "y": 0.12 },
+        { "x": 0.94, "y": 0.12 },
+        { "x": 0.94, "y": 0.86 },
+        { "x": 0.53, "y": 0.86 }
+      ]
+    }
+  ]
+}
