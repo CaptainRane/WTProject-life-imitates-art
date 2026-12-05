@@ -1,0 +1,107 @@
+<%- include('partials/header') %>
+
+<section class="container section-block">
+  <span class="eyebrow">Life Imitates Art · Projectoverzicht</span>
+  <h1>De 7 Topics &amp; SMART Doelen</h1>
+  <p class="lead">
+    Overzicht van alle onderdelen uit het projectvoorstel van Julian Van Deynse. We bouwen elk onderdeel gefaseerd op één gedeelde Linked Data basis.
+  </p>
+
+  <div class="roadmap-grid">
+    <article class="roadmap-card status-done">
+      <div class="roadmap-top">
+        <span class="status-badge done">Fase 1 · Actief</span>
+        <span class="level-badge">Skilled</span>
+      </div>
+      <h2>1. Linked Data &amp; SPARQL</h2>
+      <p>
+        <strong><%= stats.totalPaintings %> publiek-domein schilderijen</strong> geharvest uit de Art Institute of Chicago API &amp;
+        Met Museum API, omgezet naar <strong><%= stats.totalTriples.toLocaleString('nl-BE') %> RDF/Turtle triples</strong>
+        (met <code>schema:</code>, <code>foaf:</code>, <code>owl:sameAs</code> &amp; <code>lia:</code>) en live bevraagbaar via W3C SPARQL 1.1
+        met progressieve zoekvernauwing.
+      </p>
+      <div class="roadmap-links">
+        <a href="/">Probeer Zoeker →</a>
+        <a href="/sparql-explorer">SPARQL Explorer →</a>
+      </div>
+    </article>
+
+    <article class="roadmap-card status-done">
+      <div class="roadmap-top">
+        <span class="status-badge done">Fase 1 · Actief</span>
+        <span class="level-badge">Average</span>
+      </div>
+      <h2>2. RSS 2.0</h2>
+      <p>
+        Volledige RSS 2.0 feed met auto-discovery (<code>&lt;link rel="alternate"&gt;</code>), afbeelding-enclosures en categorieën.
+        Nieuwe blogposts verschijnen onmiddellijk in de feed (<%= stats.totalPosts %> items live).
+      </p>
+      <div class="roadmap-links">
+        <a href="/rss">RSS Inspector →</a>
+        <a href="/rss.xml">Ruwe XML →</a>
+      </div>
+    </article>
+
+    <article class="roadmap-card status-next">
+      <div class="roadmap-top">
+        <span class="status-badge next">Fase 2 · Volgende stap</span>
+        <span class="level-badge">Skilled</span>
+      </div>
+      <h2>3. Webmention</h2>
+      <p>
+        Gedecentraliseerde reacties &amp; notificaties op blogposts via het W3C Webmention protocol: endpoint discovery,
+        bron-verificatie, Microformats2 parsing (reeds voorbereid op alle blogposts!) en antwoorden versturen.
+      </p>
+    </article>
+
+    <article class="roadmap-card status-planned">
+      <div class="roadmap-top">
+        <span class="status-badge planned">Fase 3 · Gepland</span>
+        <span class="level-badge">Expert</span>
+      </div>
+      <h2>4. Interactive Generative Art</h2>
+      <p>
+        Typografische generatieve kunst: terwijl je een schilderij beschrijft, vloeien jouw eigen woorden naar de contouren
+        en licht/schaduw-lijnen van het best matchende schilderij via Sobel edge-detectie &amp; HTML5 Canvas fysica.
+      </p>
+    </article>
+
+    <article class="roadmap-card status-planned">
+      <div class="roadmap-top">
+        <span class="status-badge planned">Fase 4 · Gepland</span>
+        <span class="level-badge">Skilled</span>
+      </div>
+      <h2>5. ActivityPub</h2>
+      <p>
+        Gedecentraliseerde federatie (WebFinger, Actor JSON-LD, Inbox/Outbox, HTTP Signatures) zodat gebruikers
+        anoniem schilderijen en blogposts kunnen delen en volgen tussen instanties.
+      </p>
+    </article>
+
+    <article class="roadmap-card status-planned">
+      <div class="roadmap-top">
+        <span class="status-badge planned">Fase 5 · Gepland</span>
+        <span class="level-badge">Expert</span>
+      </div>
+      <h2>6. Interactive Projection Mapping</h2>
+      <p>
+        Live webcam pose-herkenning &amp; personen-teller via TensorFlow.js (MoveNet) gekoppeld aan de
+        <code>lia:poseTag</code> en <code>lia:personCount</code> RDF-data, met fullscreen corner-pin projection mapping modus.
+      </p>
+    </article>
+
+    <article class="roadmap-card status-planned">
+      <div class="roadmap-top">
+        <span class="status-badge planned">Fase 6 · Gepland</span>
+        <span class="level-badge">Skilled</span>
+      </div>
+      <h2>7. SOLID Pod</h2>
+      <p>
+        Eigen lokale Community Solid Server (CSS) + WebID login zodat bezoekers hun eigen favoriete schilderijen,
+        beschrijvingen en notities als RDF in hun persoonlijke Solid Pod opslaan met volledig toegangsbeheer.
+      </p>
+    </article>
+  </div>
+</section>
+
+<%- include('partials/footer') %>

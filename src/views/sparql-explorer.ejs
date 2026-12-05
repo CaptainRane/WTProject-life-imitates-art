@@ -1,0 +1,62 @@
+<%- include('partials/header') %>
+
+<section class="container section-block">
+  <div class="section-header">
+    <div>
+      <span class="eyebrow">W3C SPARQL 1.1 Protocol · Oxigraph RDF Store</span>
+      <h1>SPARQL Explorer</h1>
+      <p class="lead">
+        Bevraag de <strong><%= stats.totalTriples.toLocaleString('nl-BE') %> RDF triples</strong>
+        (<%= stats.totalPaintings %> schilderijen, <%= stats.totalArtists %> kunstenaars, <%= stats.totalPosts %> blogposts)
+        rechtstreeks met eigen SPARQL-queries. Standaard prefixes (<span class="mono">schema:</span>, <span class="mono">lia:</span>,
+        <span class="mono">foaf:</span>, <span class="mono">owl:</span>, <span class="mono">dcterms:</span>) worden automatisch toegevoegd.
+      </p>
+    </div>
+    <div class="section-actions">
+      <a href="/data/paintings.ttl" class="btn btn-outline">paintings.ttl</a>
+      <a href="/data/ontology.ttl" class="btn btn-outline">ontology.ttl</a>
+    </div>
+  </div>
+
+  <div class="sparql-layout">
+    <aside class="sparql-presets">
+      <h3>Voorbeeldqueries</h3>
+      <% presets.forEach((preset, idx) => { %>
+        <button
+          type="button"
+          class="preset-btn <%= idx === 0 ? 'active' : '' %>"
+          data-query="<%= preset.query %>"
+        >
+          <strong><%= preset.title %></strong>
+          <span><%= preset.description %></span>
+        </button>
+      <% }) %>
+    </aside>
+
+    <div class="sparql-workspace">
+      <div class="editor-box">
+        <div class="editor-toolbar">
+          <span class="mono">POST /sparql</span>
+          <div class="toolbar-actions">
+            <button type="button" id="run-sparql" class="btn btn-primary">Voer query uit (Ctrl+Enter)</button>
+            <button type="button" id="copy-json" class="btn btn-ghost">Kopieer JSON</button>
+          </div>
+        </div>
+        <textarea id="sparql-input" rows="12" spellcheck="false"><%= presets[0].query %></textarea>
+      </div>
+
+      <div id="sparql-status" class="sparql-status muted">Klaar om uit te voeren…</div>
+      <div id="sparql-error" class="alert alert-error hidden"></div>
+
+      <div id="sparql-results-wrap" class="table-wrap hidden">
+        <table class="rdf-table" id="sparql-results-table">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script type="module" src="/js/sparql-explorer.js"></script>
+<%- include('partials/footer') %>

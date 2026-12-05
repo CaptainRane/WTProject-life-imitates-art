@@ -1,0 +1,16 @@
+{
+  "name": "life-imitates-art",
+  "version": "0.1.0",
+  "description": "Life Imitates Art — Linked Data, SPARQL, RSS, Webmention, Interactive Generative Art, ActivityPub, Projection Mapping & Solid",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "harvest": "node scripts/harvest-paintings.js"
+  },
+  "dependencies": {
+    "ejs": "^3.1.10",
+    "express": "^5.1.0",
+    "oxigraph": "^0.4.9"
+  }
+}

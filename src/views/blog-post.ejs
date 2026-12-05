@@ -1,0 +1,67 @@
+<%- include('partials/header') %>
+
+<section class="container section-block narrow-block">
+  <div class="breadcrumb">
+    <a href="/blog">← Terug naar kunstblog</a>
+    <a href="/rss.xml" class="mono">RSS Feed ↗</a>
+  </div>
+
+  <% if (justPublished) { %>
+    <div class="alert alert-success">
+      <strong>Gepubliceerd!</strong> Deze post is nu live op de blog, toegevoegd aan de RDF Knowledge Graph én direct zichtbaar in
+      <a href="/rss.xml">/rss.xml</a> (<a href="/rss">bekijk RSS Inspector</a>).
+    </div>
+  <% } %>
+
+  <!-- Microformats2 h-entry (ready for W3C Webmention in Fase 2) -->
+  <article class="post-article h-entry">
+    <header class="post-header">
+      <div class="blog-meta">
+        <time class="dt-published" datetime="<%= post.publishedAt %>"><%= formatDate(post.publishedAt) %></time>
+        <span>·</span>
+        <span class="p-author h-card"><span class="p-name"><%= post.author %></span></span>
+      </div>
+      <h1 class="p-name"><%= post.title %></h1>
+      <a class="u-url sr-only" href="<%= baseUrl %>/blog/<%= post.slug %>">Permalink</a>
+
+      <% if (post.tags && post.tags.length) { %>
+        <div class="tag-list">
+          <% post.tags.forEach(tag => { %>
+            <span class="tag p-category">#<%= tag %></span>
+          <% }) %>
+        </div>
+      <% } %>
+    </header>
+
+    <% if (post.painting) { %>
+      <figure class="museum-frame post-artwork">
+        <img class="u-photo" src="<%= post.painting.image %>" alt="<%= post.painting.title %>" />
+        <figcaption>
+          <span>
+            <strong><%= post.painting.title %></strong> — <%= post.painting.artist %> (<%= post.painting.date %>)
+          </span>
+          <a href="/paintings/<%= post.painting.id %>">Bekijk Linked Data fiche →</a>
+        </figcaption>
+      </figure>
+    <% } %>
+
+    <div class="e-content post-body">
+      <% post.body.split(/\n\n+/).forEach(para => { %>
+        <p><%= para %></p>
+      <% }) %>
+    </div>
+  </article>
+
+  <!-- Webmention preview block (to be activated in Fase 2) -->
+  <aside class="webmention-placeholder">
+    <h3>Webmentions (Fase 2)</h3>
+    <p class="muted">
+      Deze pagina gebruikt al semantische <strong>Microformats2</strong> (<span class="mono">h-entry</span>, <span class="mono">p-name</span>,
+      <span class="mono">dt-published</span>, <span class="mono">e-content</span>) en adverteert
+      <span class="mono">&lt;link rel="webmention" href="/webmention"&gt;</span> in de <code>&lt;head&gt;</code>.
+      In de volgende fase bouwen we hier de volledige Webmention ontvangst-, verificatie- en antwoordmodule!
+    </p>
+  </aside>
+</section>
+
+<%- include('partials/footer') %>

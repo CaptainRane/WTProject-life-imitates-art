@@ -1,0 +1,141 @@
+<%
+const extraHead = `<script type="application/ld+json">${JSON.stringify(painting.jsonLd, null, 2)}</script>`;
+%>
+<%- include('partials/header', { extraHead }) %>
+
+<section class="container section-block">
+  <div class="breadcrumb">
+    <a href="/">← Terug naar collectie</a>
+    <span class="mono muted"><%= painting.uri %></span>
+  </div>
+
+  <div class="painting-detail-grid">
+    <div class="painting-frame-col">
+      <figure class="museum-frame">
+        <img src="<%= painting.image %>" alt="<%= painting.title %>" />
+        <figcaption>
+          <span><%= painting.museumSource %></span>
+          <a href="<%= painting.museumUrl %>" target="_blank" rel="noopener">Originele museumfiche ↗</a>
+        </figcaption>
+      </figure>
+    </div>
+
+    <div class="painting-info-col">
+      <span class="eyebrow">schema:Painting · Linked Data Resource</span>
+      <h1><%= painting.title %></h1>
+      <p class="detail-artist">
+        <strong><%= painting.artist %></strong> · <%= painting.date %>
+        <% if (painting.origin) { %> · <%= painting.origin %><% } %>
+      </p>
+
+      <div class="meta-pills">
+        <span class="pill">
+          <span class="swatch" style="background:<%= painting.colorHex %>"></span>
+          Kleur: <strong><%= painting.dominantColor %></strong> (<%= painting.colorHex %>)
+        </span>
+        <span class="pill">Personen: <strong><%= painting.personCount %></strong></span>
+        <% painting.poses.forEach(pose => { %>
+          <span class="pill pill-accent">Pose: <strong><%= pose %></strong></span>
+        <% }) %>
+      </div>
+
+      <div class="info-card">
+        <h3>Visuele beschrijving (<span class="mono">lia:visualDescription</span>)</h3>
+        <p><%= painting.visualDescription %></p>
+        <% if (painting.description && painting.description !== painting.visualDescription) { %>
+          <h4 class="sub-label">Museumcontext</h4>
+          <p class="muted"><%= painting.description %></p>
+        <% } %>
+      </div>
+
+      <dl class="spec-list">
+        <div><dt>Medium</dt><dd><%= painting.medium %></dd></div>
+        <div><dt>Stijl / Afdeling</dt><dd><%= painting.style %></dd></div>
+        <div><dt>Museum API</dt><dd><a href="<%= painting.apiUri %>" target="_blank" rel="noopener" class="mono"><%= painting.apiUri %></a></dd></div>
+      </dl>
+
+      <% if (painting.keywords.length) { %>
+        <div class="keyword-row">
+          <% painting.keywords.forEach(kw => { %>
+            <a href="/?q=<%= encodeURIComponent(kw) %>" class="tag">#<%= kw %></a>
+          <% }) %>
+        </div>
+      <% } %>
+
+      <div class="action-row">
+        <a href="/blog/new?painting=<%= painting.id %>" class="btn btn-primary">Schrijf blogpost over dit werk</a>
+        <a href="/paintings/<%= painting.id %>.ttl" class="btn btn-outline">Download RDF (.ttl)</a>
+        <a href="/paintings/<%= painting.id %>.jsonld" class="btn btn-outline">JSON-LD</a>
+      </div>
+
+      <% if (painting.sameAs.length) { %>
+        <div class="info-card">
+          <h3>Externe Linked Data links (<span class="mono">owl:sameAs</span>)</h3>
+          <ul class="uri-list">
+            <% painting.sameAs.forEach(uri => { %>
+              <li><a href="<%= uri %>" target="_blank" rel="noopener" class="mono"><%= uri %> ↗</a></li>
+            <% }) %>
+          </ul>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</section>
+
+<!-- Related Blog Posts -->
+<% if (relatedPosts.length) { %>
+  <section class="container section-block">
+    <h2>Blogposts over dit schilderij</h2>
+    <div class="blog-mini-list">
+      <% relatedPosts.forEach(post => { %>
+        <article class="mini-post">
+          <h3><a href="/blog/<%= post.slug %>"><%= post.title %></a></h3>
+          <p class="muted"><%= post.author %> · <%= formatDate(post.publishedAt) %></p>
+          <p><%= post.excerpt %>…</p>
+        </article>
+      <% }) %>
+    </div>
+  </section>
+<% } %>
+
+<!-- RDF Triples & Turtle Inspector -->
+<section class="container section-block">
+  <div class="section-header">
+    <div>
+      <h2>RDF Knowledge Graph Triples</h2>
+      <p class="muted">Live opgevraagd uit de Oxigraph RDF Triple Store voor <span class="mono">&lt;<%= painting.uri %>&gt;</span></p>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table class="rdf-table">
+      <thead>
+        <tr>
+          <th>Predicate</th>
+          <th>Object</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% painting.triples.forEach(t => { %>
+          <tr>
+            <td class="mono pred-col"><%= t.predicate.replace('https://schema.org/', 'schema:').replace('http://lifeimitatesart.local/vocab#', 'lia:').replace('http://www.w3.org/1999/02/22-rdf-syntax-ns#', 'rdf:').replace('http://xmlns.com/foaf/0.1/', 'foaf:').replace('http://purl.org/dc/terms/', 'dcterms:').replace('http://www.w3.org/2002/07/owl#', 'owl:') %></td>
+            <td class="obj-col">
+              <% if (t.objectType === 'uri' && t.object.startsWith('http')) { %>
+                <a href="<%= t.object %>" target="_blank" rel="noopener" class="mono"><%= t.object %></a>
+              <% } else { %>
+                <%= t.object %>
+              <% } %>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+
+  <details class="turtle-details">
+    <summary>Toon ruwe RDF/Turtle serialisatie</summary>
+    <pre><code><%= turtlePreview %></code></pre>
+  </details>
+</section>
+
+<%- include('partials/footer') %>

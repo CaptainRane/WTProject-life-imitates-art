@@ -1,0 +1,48 @@
+<%- include('partials/header') %>
+
+<section class="container section-block">
+  <div class="section-header">
+    <div>
+      <span class="eyebrow">RSS 2.0 Syndication · Gedecentraliseerd volgen zonder accounts</span>
+      <h1>RSS Feed Inspector</h1>
+      <p class="lead">
+        Elke blogpost op <em>Life Imitates Art</em> verschijnt automatisch als geldig RSS 2.0 item met afbeelding-enclosure,
+        categorieën en volledige HTML-inhoud. Plak de URL hieronder in eender welke RSS-reader (bv. Feedly, NetNewsWire, Thunderbird).
+      </p>
+    </div>
+    <div class="section-actions">
+      <a href="/rss.xml" class="btn btn-primary">Open ruwe /rss.xml ↗</a>
+      <a href="/blog/new" class="btn btn-outline">+ Test met nieuwe post</a>
+    </div>
+  </div>
+
+  <div class="feed-url-bar">
+    <span class="muted">Feed URL:</span>
+    <code id="feed-url"><%= feedUrl %></code>
+    <button type="button" class="btn btn-ghost" onclick="navigator.clipboard.writeText(document.getElementById('feed-url').textContent); this.textContent='Gekopieerd!';">Kopieer URL</button>
+  </div>
+
+  <div class="rss-grid">
+    <div>
+      <h2>Actuele items in de feed (<%= posts.length %>)</h2>
+      <div class="rss-items-list">
+        <% posts.forEach(post => { %>
+          <article class="rss-item-card">
+            <div class="blog-meta">
+              <span><%= formatDate(post.publishedAt) %></span> · <span><%= post.author %></span>
+            </div>
+            <h3><a href="/blog/<%= post.slug %>"><%= post.title %></a></h3>
+            <p class="muted"><%= post.excerpt %>…</p>
+          </article>
+        <% }) %>
+      </div>
+    </div>
+
+    <div>
+      <h2>Live gegenereerde RSS 2.0 XML</h2>
+      <pre class="xml-preview"><code><%= xml %></code></pre>
+    </div>
+  </div>
+</section>
+
+<%- include('partials/footer') %>

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><%= pageTitle %> — Life Imitates Art</title>
+  <meta name="description" content="Life Imitates Art — Interactieve kunstblog & Linked Data schilderijendatabase door Julian Van Deynse." />
+
+  <!-- RSS 2.0 Auto-Discovery -->
+  <link rel="alternate" type="application/rss+xml" title="Life Imitates Art — RSS Feed" href="/rss.xml" />
+  <!-- Linked Data RDF/Turtle Discovery -->
+  <link rel="alternate" type="text/turtle" title="Life Imitates Art — RDF Knowledge Graph" href="/data/paintings.ttl" />
+  <!-- Webmention discovery (activated in Fase 2) -->
+  <link rel="webmention" href="/webmention" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <% if (typeof extraHead !== 'undefined' && extraHead) { %>
+    <%- extraHead %>
+  <% } %>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand">
+        <span class="brand-mark" aria-hidden="true">LIA</span>
+        <span class="brand-text">
+          <strong>Life Imitates Art</strong>
+          <small>Linked Data &amp; Kunstarchief</small>
+        </span>
+      </a>
+
+      <nav class="main-nav" aria-label="Hoofdnavigatie">
+        <a href="/" class="<%= activeNav === 'home' ? 'active' : '' %>">Zoeken &amp; Collectie</a>
+        <a href="/blog" class="<%= activeNav === 'blog' ? 'active' : '' %>">Kunstblog</a>
+        <a href="/sparql-explorer" class="<%= activeNav === 'sparql' ? 'active' : '' %>">SPARQL</a>
+        <a href="/rss" class="<%= activeNav === 'rss' ? 'active' : '' %>">RSS Feed</a>
+        <a href="/roadmap" class="<%= activeNav === 'roadmap' ? 'active' : '' %>">7 Topics</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="site-main">

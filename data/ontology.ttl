@@ -1,0 +1,74 @@
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:     <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix schema:  <https://schema.org/> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix foaf:    <http://xmlns.com/foaf/0.1/> .
+@prefix lia:     <http://lifeimitatesart.local/vocab#> .
+
+# ==============================================================================
+# Life Imitates Art — Custom RDF/RDFS Ontology
+# Extends Schema.org, Dublin Core, and FOAF for visual description search,
+# generative contour typography, and pose/crowd projection mapping.
+# ==============================================================================
+
+lia:Ontology a owl:Ontology ;
+    rdfs:label "Life Imitates Art Vocabulary"@en ;
+    rdfs:label "Life Imitates Art Vocabularium"@nl ;
+    rdfs:comment "Linked Data vocabulary linking museum paintings to visual descriptions, dominant colors, human poses, and crowd density."@en .
+
+# Classes
+lia:ArtBlogPost a rdfs:Class ;
+    rdfs:subClassOf schema:BlogPosting ;
+    rdfs:label "Art Blog Post"@en ;
+    rdfs:comment "A blog post discussing and visually describing a painting."@en .
+
+# Properties
+lia:visualDescription a rdf:Property ;
+    rdfs:domain schema:Painting ;
+    rdfs:range xsd:string ;
+    rdfs:label "visual description"@en ;
+    rdfs:comment "Detailed visual description of what is depicted in the painting, used for progressive search and generative art."@en .
+
+lia:dominantColor a rdf:Property ;
+    rdfs:domain schema:Painting ;
+    rdfs:range xsd:string ;
+    rdfs:label "dominant color family"@en ;
+    rdfs:comment "Human-readable dominant color category (e.g. blue, gold, red, green, dark, earth)."@en .
+
+lia:colorHex a rdf:Property ;
+    rdfs:domain schema:Painting ;
+    rdfs:range xsd:string ;
+    rdfs:label "dominant color hex"@en ;
+    rdfs:comment "Hexadecimal RGB value of the painting's dominant color."@en .
+
+lia:personCount a rdf:Property ;
+    rdfs:domain schema:Painting ;
+    rdfs:range xsd:string ;
+    rdfs:label "person count category"@en ;
+    rdfs:comment "Estimated human presence in the painting: none, single, couple, small_group, or crowd."@en .
+
+lia:poseTag a rdf:Property ;
+    rdfs:domain schema:Painting ;
+    rdfs:range xsd:string ;
+    rdfs:label "pose tag"@en ;
+    rdfs:comment "Recognized body pose or action depicted in the painting (e.g. standing, sitting, reclining, arms_raised, dancing, portrait)."@en .
+
+lia:museumSource a rdf:Property ;
+    rdfs:domain schema:Painting ;
+    rdfs:range xsd:string ;
+    rdfs:label "museum source"@en ;
+    rdfs:comment "Name of the source museum API from which the artwork metadata was harvested."@en .
+
+lia:searchText a rdf:Property ;
+    rdfs:domain schema:Painting ;
+    rdfs:range xsd:string ;
+    rdfs:label "normalized search corpus"@en ;
+    rdfs:comment "Combined multilingual (EN + NL) keywords and visual features for fast SPARQL full-text narrowing."@en .
+
+lia:depictsPainting a rdf:Property ;
+    rdfs:domain lia:ArtBlogPost ;
+    rdfs:range schema:Painting ;
+    rdfs:label "depicts painting"@en ;
+    rdfs:comment "Links a blog post to the schema:Painting resource it analyzes."@en .
