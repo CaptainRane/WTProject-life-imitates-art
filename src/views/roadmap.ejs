@@ -1,10 +1,11 @@
 <%- include('partials/header') %>
 
 <section class="container section-block">
-  <span class="eyebrow">Life Imitates Art · Projectoverzicht</span>
-  <h1>De 7 Topics &amp; SMART Doelen</h1>
+  <span class="eyebrow">Life Imitates Art · Het museum dat je nadoet</span>
+  <h1>Project Roadmap &amp; 6 Topics</h1>
   <p class="lead">
-    Overzicht van alle onderdelen uit het projectvoorstel van Julian Van Deynse. We bouwen elk onderdeel gefaseerd op één gedeelde Linked Data basis.
+    Herwerkt na de feedback van Bart Delrue: focus op bestaande Linked Data (Wikidata + Comunica),
+    eigen pose-dataset, en het virtueel en geprojecteerd museum. <strong>SOLID is geschrapt.</strong>
   </p>
 
   <div class="roadmap-grid">
@@ -13,16 +14,17 @@
         <span class="status-badge done">Fase 1 · Actief</span>
         <span class="level-badge">Skilled</span>
       </div>
-      <h2>1. Linked Data &amp; SPARQL</h2>
+      <h2>1. Linked Data &amp; SPARQL (Comunica)</h2>
       <p>
-        <strong><%= stats.totalPaintings %> publiek-domein schilderijen</strong> geharvest uit de Art Institute of Chicago API &amp;
-        Met Museum API, omgezet naar <strong><%= stats.totalTriples.toLocaleString('nl-BE') %> RDF/Turtle triples</strong>
-        (met <code>schema:</code>, <code>foaf:</code>, <code>owl:sameAs</code> &amp; <code>lia:</code>) en live bevraagbaar via W3C SPARQL 1.1
-        met progressieve zoekvernauwing.
+        Bestaande Linked Data van <strong>Wikidata</strong> (<%= stats.totalPaintings %> schilderijen,
+        <%= stats.totalDepicts.toLocaleString('nl-BE') %> <code>wdt:P180</code>-onderwerpen) gecombineerd via
+        <strong>Comunica</strong> met onze eigen gepubliceerde <code>pose-dataset.ttl</code> (<%= stats.curatedPaintings %> werken),
+        inclusief JSON-LD, content negotiation en live federatie.
       </p>
       <div class="roadmap-links">
-        <a href="/">Probeer Zoeker →</a>
-        <a href="/sparql-explorer">SPARQL Explorer →</a>
+        <a href="/">Zoeker →</a>
+        <a href="/sparql-explorer">Comunica Explorer →</a>
+        <a href="/data/pose-dataset.ttl">pose-dataset.ttl →</a>
       </div>
     </article>
 
@@ -33,8 +35,8 @@
       </div>
       <h2>2. RSS 2.0</h2>
       <p>
-        Volledige RSS 2.0 feed met auto-discovery (<code>&lt;link rel="alternate"&gt;</code>), afbeelding-enclosures en categorieën.
-        Nieuwe blogposts verschijnen onmiddellijk in de feed (<%= stats.totalPosts %> items live).
+        RSS 2.0-feed met de 10 recentste schilderij-blogposts (<%= stats.totalPosts %> live),
+        auto-discovery in de <code>&lt;head&gt;</code> en Media RSS thumbnails voor W3C Feed Validation.
       </p>
       <div class="roadmap-links">
         <a href="/rss">RSS Inspector →</a>
@@ -45,24 +47,25 @@
     <article class="roadmap-card status-next">
       <div class="roadmap-top">
         <span class="status-badge next">Fase 2 · Volgende stap</span>
-        <span class="level-badge">Skilled</span>
+        <span class="level-badge">Expert</span>
       </div>
-      <h2>3. Webmention</h2>
+      <h2>3. Interactive Projection Mapping</h2>
       <p>
-        Gedecentraliseerde reacties &amp; notificaties op blogposts via het W3C Webmention protocol: endpoint discovery,
-        bron-verificatie, Microformats2 parsing (reeds voorbereid op alle blogposts!) en antwoorden versturen.
+        Het hart van het project: webcam + TensorFlow.js (MoveNet MultiPose) herkent poses en telt personen,
+        matcht via <code>/api/poses/match</code> (Comunica) met <code>pose-dataset.ttl</code>, en projecteert
+        met één projector en corner-pin kalibratie in lege kaders op de muur.
       </p>
     </article>
 
     <article class="roadmap-card status-planned">
       <div class="roadmap-top">
         <span class="status-badge planned">Fase 3 · Gepland</span>
-        <span class="level-badge">Expert</span>
+        <span class="level-badge">Skilled</span>
       </div>
-      <h2>4. Interactive Generative Art</h2>
+      <h2>4. Interactive Generative Art (p5.js)</h2>
       <p>
-        Typografische generatieve kunst: terwijl je een schilderij beschrijft, vloeien jouw eigen woorden naar de contouren
-        en licht/schaduw-lijnen van het best matchende schilderij via Sobel edge-detectie &amp; HTML5 Canvas fysica.
+        Emoji-raster in de kleuren van het schilderij + pixel distortion. Hoe beter je de pose nadoet (score 0 → 1),
+        hoe kleiner de cellen worden tot het echte schilderij scherp zichtbaar is — met PNG-export.
       </p>
     </article>
 
@@ -71,34 +74,33 @@
         <span class="status-badge planned">Fase 4 · Gepland</span>
         <span class="level-badge">Skilled</span>
       </div>
-      <h2>5. ActivityPub</h2>
+      <h2>5. Webmention</h2>
       <p>
-        Gedecentraliseerde federatie (WebFinger, Actor JSON-LD, Inbox/Outbox, HTTP Signatures) zodat gebruikers
-        anoniem schilderijen en blogposts kunnen delen en volgen tussen instanties.
+        Inkomende en uitgaande Webmentions op de kunstblog: microformats2 (<code>h-entry</code> reeds aanwezig),
+        <code>/webmention</code>-endpoint met bronverificatie, onderscheid tussen reacties en likes/vermeldingen.
       </p>
     </article>
 
     <article class="roadmap-card status-planned">
       <div class="roadmap-top">
         <span class="status-badge planned">Fase 5 · Gepland</span>
-        <span class="level-badge">Expert</span>
+        <span class="level-badge">Skilled</span>
       </div>
-      <h2>6. Interactive Projection Mapping</h2>
+      <h2>6. ActivityPub</h2>
       <p>
-        Live webcam pose-herkenning &amp; personen-teller via TensorFlow.js (MoveNet) gekoppeld aan de
-        <code>lia:poseTag</code> en <code>lia:personCount</code> RDF-data, met fullscreen corner-pin projection mapping modus.
+        WebFinger, Actor JSON-LD, Inbox/Outbox en HTTP Signatures. Deelt blogposts én anonieme emoji-versies
+        van geslaagde poses op de Fediverse — nooit camerabeelden.
       </p>
     </article>
 
-    <article class="roadmap-card status-planned">
+    <article class="roadmap-card status-dropped">
       <div class="roadmap-top">
-        <span class="status-badge planned">Fase 6 · Gepland</span>
-        <span class="level-badge">Skilled</span>
+        <span class="status-badge dropped">Geschrapt</span>
+        <span class="level-badge"><s>Skilled</s></span>
       </div>
-      <h2>7. SOLID Pod</h2>
-      <p>
-        Eigen lokale Community Solid Server (CSS) + WebID login zodat bezoekers hun eigen favoriete schilderijen,
-        beschrijvingen en notities als RDF in hun persoonlijke Solid Pod opslaan met volledig toegangsbeheer.
+      <h2><s>SOLID</s></h2>
+      <p class="muted">
+        Geschrapt op advies van de docent om te focussen op datasets, queries en het virtueel/geprojecteerd museum.
       </p>
     </article>
   </div>

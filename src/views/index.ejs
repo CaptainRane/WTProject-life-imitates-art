@@ -3,13 +3,13 @@
 <section class="hero">
   <div class="container">
     <div class="hero-top">
-      <span class="eyebrow">Fase 1 · Linked Data, SPARQL 1.1 &amp; RSS</span>
-      <h1>Beschrijf het schilderij dat je je herinnert.</h1>
+      <span class="eyebrow">Virtueel Museum · Wikidata Linked Data + Comunica + Eigen Pose-Dataset</span>
+      <h1>Beschrijf een schilderij of filter op houding.</h1>
       <p class="lead">
-        Typ losse woorden of een volledige beschrijving in het Nederlands of Engels.
-        Met elk extra woord vernauwt de <strong>SPARQL Knowledge Graph</strong> de zoekscope
-        over <strong><%= stats.totalPaintings %> publiek-domein schilderijen</strong>
-        (<%= stats.totalTriples.toLocaleString('nl-BE') %> RDF triples) tot het juiste werk verschijnt.
+        Typ trefwoorden in het Nederlands of Engels. Via <strong>Comunica</strong> doorzoeken we
+        <strong><%= stats.totalPaintings %> schilderijen uit Wikidata</strong> (<%= stats.totalDepicts.toLocaleString('nl-BE') %> unieke
+        <span class="mono">wdt:P180</span>-onderwerpen), aangevuld met onze eigen
+        <strong><a href="/data/pose-dataset.ttl">pose-dataset (<%= stats.curatedPaintings %> werken)</a></strong> voor de projectie.
       </p>
     </div>
 
@@ -21,7 +21,7 @@
           id="description-input"
           type="search"
           autocomplete="off"
-          placeholder="Bv. 'vrouw jurk bloemen', 'menigte straat parijs', 'blauw water boot', 'nacht sterren', 'danseres'..."
+          placeholder="Bv. 'vrouw hoed', 'brug schreeuw', 'vlag menigte', 'hond paar', 'water bloemen', 'vermeer'..."
           value="<%= filters.q %>"
         />
         <button type="button" id="clear-search" class="btn btn-ghost">Wis</button>
@@ -29,88 +29,88 @@
 
       <div class="example-prompts">
         <span class="muted">Probeer:</span>
-        <button type="button" class="chip-example" data-q="blauw water boot">blauw water boot</button>
-        <button type="button" class="chip-example" data-q="vrouw hoed portret">vrouw hoed portret</button>
-        <button type="button" class="chip-example" data-q="menigte mensen">menigte mensen</button>
-        <button type="button" class="chip-example" data-q="bloemen tuin">bloemen tuin</button>
-        <button type="button" class="chip-example" data-q="dance woman">dance woman</button>
-        <button type="button" class="chip-example" data-q="rembrandt portrait">rembrandt portrait</button>
+        <button type="button" class="chip-example" data-q="vrouw parel">vrouw parel</button>
+        <button type="button" class="chip-example" data-q="vlag menigte">vlag menigte</button>
+        <button type="button" class="chip-example" data-q="hond man vrouw">hond man vrouw</button>
+        <button type="button" class="chip-example" data-q="water bloemen">water bloemen</button>
+        <button type="button" class="chip-example" data-q="brug">brug</button>
+        <button type="button" class="chip-example" data-q="rembrandt">rembrandt</button>
       </div>
 
-      <!-- Structured Linked Data Facets -->
+      <!-- Linked Data Facets (pose-dataset.ttl + Wikidata collections) -->
       <div class="facets-grid">
         <div class="facet-group">
-          <label for="facet-color">Dominante kleur</label>
-          <select id="facet-color">
-            <option value="">Alle kleuren</option>
-            <% stats.facets.colors.forEach(c => { %>
-              <option value="<%= c.value %>" <%= filters.color === c.value ? 'selected' : '' %>>
+          <label for="facet-pose">Pose (<span class="mono">lia:hasPose</span>)</label>
+          <select id="facet-pose">
+            <option value="">Alle poses</option>
+            <% stats.facets.poses.forEach(p => { %>
+              <option value="<%= p.id %>" <%= filters.pose === p.id ? 'selected' : '' %>>
+                <%= p.label %> (<%= p.count %>)
+              </option>
+            <% }) %>
+          </select>
+        </div>
+
+        <div class="facet-group">
+          <label for="facet-group">Groepsgrootte (<span class="mono">lia:groupSize</span>)</label>
+          <select id="facet-group">
+            <option value="">Alle groepsgroottes</option>
+            <% stats.facets.groupSizes.forEach(g => { %>
+              <option value="<%= g.id %>" <%= filters.groupSize === g.id ? 'selected' : '' %>>
+                <%= g.label %> (<%= g.count %>)
+              </option>
+            <% }) %>
+          </select>
+        </div>
+
+        <div class="facet-group">
+          <label for="facet-collection">Museum (<span class="mono">wdt:P195</span>)</label>
+          <select id="facet-collection">
+            <option value="">Alle collecties</option>
+            <% stats.facets.collections.forEach(c => { %>
+              <option value="<%= c.value %>" <%= filters.collection === c.value ? 'selected' : '' %>>
                 <%= c.value %> (<%= c.count %>)
               </option>
             <% }) %>
           </select>
         </div>
 
-        <div class="facet-group">
-          <label for="facet-persons">Aantal mensen</label>
-          <select id="facet-persons">
-            <option value="">Alle groepsgroottes</option>
-            <% stats.facets.personCounts.forEach(p => { %>
-              <option value="<%= p.value %>" <%= filters.personCount === p.value ? 'selected' : '' %>>
-                <%= p.value %> (<%= p.count %>)
-              </option>
-            <% }) %>
-          </select>
-        </div>
-
-        <div class="facet-group">
-          <label for="facet-pose">Pose / Actie</label>
-          <select id="facet-pose">
-            <option value="">Alle poses</option>
-            <% stats.facets.poses.forEach(p => { %>
-              <option value="<%= p.value %>" <%= filters.pose === p.value ? 'selected' : '' %>>
-                <%= p.value %> (<%= p.count %>)
-              </option>
-            <% }) %>
-          </select>
-        </div>
-
-        <div class="facet-group">
-          <label for="facet-museum">Museumbron (API)</label>
-          <select id="facet-museum">
-            <option value="">Alle musea</option>
-            <% stats.facets.museums.forEach(m => { %>
-              <option value="<%= m.value %>" <%= filters.museum === m.value ? 'selected' : '' %>>
-                <%= m.value %> (<%= m.count %>)
-              </option>
-            <% }) %>
-          </select>
+        <div class="facet-group facet-toggle-wrap">
+          <label for="facet-curated">Projectie-selectie</label>
+          <label class="checkbox-pill">
+            <input type="checkbox" id="facet-curated" <%= filters.curated === '1' || filters.curated === 'true' ? 'checked' : '' %> />
+            <span>Alleen pose-dataset (<%= stats.curatedPaintings %>)</span>
+          </label>
         </div>
       </div>
 
       <!-- Live Narrowing Scope Bar -->
       <div class="scope-bar" id="scope-bar">
         <div class="scope-funnel" id="scope-funnel">
-          <span class="scope-pill total"><strong><%= initialSearch.totalInGraph %></strong> in RDF Graph</span>
+          <span class="scope-pill total"><strong><%= initialSearch.totalInGraph %></strong> in Wikidata-graaf</span>
+          <% if (initialSearch.totalAfterFacets !== initialSearch.totalInGraph) { %>
+            <span class="scope-arrow">→</span>
+            <span class="scope-pill">Filters: <strong><%= initialSearch.totalAfterFacets %></strong></span>
+          <% } %>
           <% if (initialSearch.narrowingSteps.length > 0) { %>
             <% initialSearch.narrowingSteps.forEach(step => { %>
               <span class="scope-arrow">→</span>
-              <span class="scope-pill">“<%= step.token %>”: <strong><%= step.remaining %></strong></span>
+              <span class="scope-pill <%= step.remaining === 0 ? 'zero' : '' %>">“<%= step.token %>”: <strong><%= step.remaining %></strong></span>
             <% }) %>
-          <% } else { %>
+          <% } else if (initialSearch.totalAfterFacets === initialSearch.totalInGraph) { %>
             <span class="scope-hint muted">Typ woorden hierboven om de scope live te verkleinen</span>
           <% } %>
         </div>
         <div class="scope-meta">
           <span id="search-timing" class="mono muted"><%= initialSearch.elapsedMs %> ms</span>
-          <button type="button" id="toggle-sparql" class="btn-link">Bekijk live SPARQL query</button>
+          <button type="button" id="toggle-sparql" class="btn-link">Bekijk SPARQL query</button>
         </div>
       </div>
 
       <div id="live-sparql-box" class="sparql-drawer hidden">
         <div class="sparql-drawer-header">
-          <span class="mono">Live uitgevoerde SPARQL 1.1 query</span>
-          <a href="/sparql-explorer" class="btn-link">Open in SPARQL Explorer →</a>
+          <span class="mono">Gefedereerde Comunica SPARQL 1.1 query (Wikidata + pose-dataset.ttl)</span>
+          <a href="/sparql-explorer" class="btn-link">Open in Comunica Explorer →</a>
         </div>
         <pre><code id="live-sparql-code"><%= initialSearch.sparqlQuery %></code></pre>
       </div>
@@ -120,19 +120,19 @@
     <div class="stats-strip">
       <div class="stat-card">
         <strong><%= stats.totalPaintings %></strong>
-        <span>Schilderijen (RDF)</span>
+        <span>Wikidata schilderijen</span>
       </div>
       <div class="stat-card">
-        <strong><%= stats.totalArtists %></strong>
-        <span>Kunstenaars (FOAF)</span>
+        <strong><%= stats.curatedPaintings %></strong>
+        <span>In pose-dataset.ttl</span>
+      </div>
+      <div class="stat-card">
+        <strong><%= stats.totalDepicts.toLocaleString('nl-BE') %></strong>
+        <span>Afgebeelde termen (P180)</span>
       </div>
       <div class="stat-card">
         <strong><%= stats.totalTriples.toLocaleString('nl-BE') %></strong>
-        <span>RDF Triples</span>
-      </div>
-      <div class="stat-card">
-        <strong><%= stats.totalSameAs %></strong>
-        <span>Externe Linked Data URI's</span>
+        <span>RDF Triples totaal</span>
       </div>
       <div class="stat-card">
         <strong><%= stats.totalPosts %></strong>
@@ -154,41 +154,56 @@
         <% } %>
       </h2>
       <p id="results-subtitle" class="muted">
-        Klik op een schilderij voor de volledige Linked Data (RDF Triples, Turtle, JSON-LD) of om er een blogpost over te schrijven.
+        De 15 werken uit onze eigen pose-dataset staan bovenaan. Klik op een werk voor alle Wikidata-triples, JSON-LD en Turtle.
       </p>
     </div>
     <div class="section-actions">
+      <a href="/data/pose-dataset.ttl" class="btn btn-outline">pose-dataset.ttl</a>
       <a href="/blog/new" class="btn btn-primary">+ Nieuwe blogpost</a>
     </div>
   </div>
 
   <div id="results-grid" class="painting-grid">
     <% initialSearch.exactMatches.forEach(p => { %>
-      <article class="painting-card">
+      <article class="painting-card <%= p.isCurated ? 'card-curated' : '' %>">
         <a href="/paintings/<%= p.id %>" class="painting-thumb-wrap">
           <img src="<%= p.thumb %>" alt="<%= p.title %>" loading="lazy" />
-          <span class="color-dot" style="background:<%= p.colorHex %>" title="Dominante kleur: <%= p.dominantColor %>"></span>
+          <% if (p.isCurated) { %>
+            <span class="curated-badge">Pose-dataset</span>
+          <% } %>
         </a>
         <div class="painting-body">
           <div class="painting-meta-top">
-            <span class="tag"><%= p.personCount %></span>
-            <% if (p.poses[0]) { %><span class="tag tag-soft"><%= p.poses[0] %></span><% } %>
-            <span class="museum-badge"><%= p.museumSource.includes('Metropolitan') ? 'The Met' : 'AIC' %></span>
+            <% if (p.groupSize) { %>
+              <span class="tag"><%= p.groupSize.labelNl %></span>
+            <% } %>
+            <% p.poses.slice(0, 2).forEach(po => { %>
+              <span class="tag tag-soft"><%= po.labelNl %></span>
+            <% }) %>
+            <span class="museum-badge mono"><%= p.id %></span>
           </div>
           <h3><a href="/paintings/<%= p.id %>"><%= p.title %></a></h3>
-          <p class="artist-line"><%= p.artist %> · <%= p.date %></p>
-          <p class="painting-excerpt"><%= p.visualDescription.slice(0, 125) %><%= p.visualDescription.length > 125 ? '…' : '' %></p>
+          <p class="artist-line"><%= p.artist %> · <%= p.year %></p>
+          <p class="painting-excerpt">
+            <% if (p.poseNote) { %>
+              <%= p.poseNote %>
+            <% } else if (p.depicts.length) { %>
+              Beeldt af: <%= p.depicts.slice(0, 6).map(d => d.label).join(', ') %><%= p.depicts.length > 6 ? '…' : '' %>
+            <% } else { %>
+              <%= p.description %>
+            <% } %>
+          </p>
         </div>
       </article>
     <% }) %>
   </div>
 
-  <!-- Closest matches fallback section ("dichtst bij aanleunen") -->
+  <!-- Closest matches fallback section -->
   <div id="closest-section" class="closest-section <%= initialSearch.closestMatches.length ? '' : 'hidden' %>">
     <div class="section-header">
       <div>
         <h2>Dichtst bij aanleunende schilderijen</h2>
-        <p class="muted">Schilderijen die een groot deel van je beschrijving bevatten.</p>
+        <p class="muted">Schilderijen die het grootste deel van je trefwoorden bevatten.</p>
       </div>
     </div>
     <div id="closest-grid" class="painting-grid"></div>

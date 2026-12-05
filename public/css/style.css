@@ -1098,3 +1098,85 @@ h3 { font-size: 1.25rem; margin-bottom: 0.35rem; }
   flex-wrap: wrap;
   gap: 1rem;
 }
+
+/* Pose-dataset highlights & Comunica Explorer additions */
+.card-curated {
+  border-color: #c89d8f;
+}
+
+.curated-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  background: rgba(156, 59, 40, 0.92);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.checkbox-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.48rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 0.86rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.checkbox-pill input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+
+.pose-callout {
+  background: #fcf6f3;
+  border-color: #dfb9ae;
+}
+
+.rule-list {
+  margin: 0.65rem 0 0;
+  padding-left: 1.1rem;
+  font-size: 0.84rem;
+}
+
+.rule-list li {
+  margin-bottom: 0.25rem;
+}
+
+.toolbar-source {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1;
+  min-width: 240px;
+}
+
+.mode-select {
+  background: #1d1c1a;
+  color: #f3efe6;
+  border: 1px solid #49443c;
+  border-radius: 6px;
+  padding: 0.38rem 0.6rem;
+  font-size: 0.82rem;
+  font-family: var(--font-sans);
+  max-width: 100%;
+}
+
+.roadmap-card.status-dropped {
+  border-top: 4px solid #b5aea2;
+  opacity: 0.72;
+}
+
+.status-badge.dropped {
+  background: #ece7de;
+  color: #6b655c;
+}

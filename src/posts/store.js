@@ -1,7 +1,7 @@
 /**
  * Life Imitates Art — Blog Post Store
- * Persists art blog posts in data/posts.json and keeps the RDF Triple Store in sync
- * so every new blog post immediately appears in SPARQL queries AND the RSS 2.0 feed.
+ * Persists art blog posts in data/posts.json and keeps the Comunica RDF postsStore
+ * in sync so every new post appears immediately in SPARQL queries AND /rss.xml.
  */
 
 import fs from 'node:fs/promises';
@@ -86,6 +86,7 @@ export async function createPost({ title, author = 'Julian Van Deynse', painting
         .map((t) => t.trim().toLowerCase())
         .filter(Boolean);
 
+  const cleanPaintingId = String(paintingId || '').trim();
   const excerpt = cleanBody.replace(/\s+/g, ' ').slice(0, 220);
 
   const newPost = {
@@ -94,8 +95,8 @@ export async function createPost({ title, author = 'Julian Van Deynse', painting
     title: cleanTitle,
     author: String(author || 'Julian Van Deynse').trim(),
     publishedAt: new Date().toISOString(),
-    paintingId: String(paintingId || '').trim(),
-    paintingUri: paintingId ? `http://lifeimitatesart.local/painting/${paintingId}` : '',
+    paintingId: cleanPaintingId,
+    paintingUri: cleanPaintingId ? `http://www.wikidata.org/entity/${cleanPaintingId}` : '',
     excerpt,
     body: cleanBody,
     tags: [...new Set(parsedTags)],
@@ -104,7 +105,7 @@ export async function createPost({ title, author = 'Julian Van Deynse', painting
   posts.unshift(newPost);
   await writeRawPosts(posts);
 
-  // Immediately index into RDF store so SPARQL sees the new post right away
+  // Index immediately into Comunica's postsStore
   knowledgeGraph.addBlogPostTriples(newPost);
 
   return enrichPost(newPost);

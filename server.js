@@ -1,13 +1,13 @@
 /**
  * Life Imitates Art — Main Express Server
  *
- * Unified Web Technology platform combining:
- *  - Fase 1 (active): Linked Data (RDF/Turtle), W3C SPARQL 1.1, Kunstblog & RSS 2.0
- *  - Fase 2 (next):   Webmention (receive, verify, display & reply via Microformats2)
- *  - Fase 3:          Interactive Generative Art (words morph into painting contours)
- *  - Fase 4:          ActivityPub (federated decentralized sharing & anonymity)
- *  - Fase 5:          Interactive Projection Mapping (TensorFlow.js pose & crowd matching)
- *  - Fase 6:          SOLID Pod integration (personal RDF data ownership)
+ * Virtueel & geprojecteerd museum ("het museum dat je nadoet"):
+ *  - Linked Data & SPARQL (Skilled) : Bestaande Wikidata Linked Data via Comunica + eigen pose-dataset.ttl
+ *  - RSS 2.0 (Average)              : Kunstblog met Media RSS thumbnails (/rss.xml)
+ *  - Webmention (Skilled)           : Gedecentraliseerde reacties (volgende fase)
+ *  - Interactive Projection Mapping (Expert) : MoveNet MultiPose + corner-pin projectie in lege kaders
+ *  - Interactive Generative Art (Skilled)    : p5.js emoji-raster & pixel distortion gekoppeld aan pose-score
+ *  - ActivityPub (Skilled)          : Anoniem delen van emoji-versies op de Fediverse
  */
 
 import path from 'node:path';
@@ -34,7 +34,6 @@ async function start() {
   app.use(express.text({ type: 'application/sparql-query', limit: '1mb' }));
   app.use(express.static(path.join(__dirname, 'public')));
 
-  // Make common helpers available to all EJS views
   app.use((req, res, next) => {
     res.locals.currentPath = req.path;
     res.locals.formatDate = (iso) => {
@@ -51,12 +50,10 @@ async function start() {
     next();
   });
 
-  // Mount routes
   app.use(rssRouter);
   app.use(apiRouter);
   app.use(pagesRouter);
 
-  // 404 fallback
   app.use((_req, res) => {
     res.status(404).render('not-found', {
       pageTitle: 'Pagina niet gevonden',
@@ -65,7 +62,6 @@ async function start() {
     });
   });
 
-  // Error handler
   app.use((err, _req, res, _next) => {
     console.error('[Server Error]', err);
     res.status(500).send(`Interne serverfout: ${err.message}`);
@@ -73,13 +69,13 @@ async function start() {
 
   app.listen(PORT, () => {
     console.log(`\n=========================================================`);
-    console.log(`  Life Imitates Art draait op http://localhost:${PORT}`);
-    console.log(`  - Schilderij Zoeker : http://localhost:${PORT}/`);
+    console.log(`  Life Imitates Art (Comunica + Wikidata) op http://localhost:${PORT}`);
+    console.log(`  - Virtueel Museum   : http://localhost:${PORT}/`);
     console.log(`  - Kunstblog         : http://localhost:${PORT}/blog`);
     console.log(`  - RSS 2.0 Feed      : http://localhost:${PORT}/rss.xml`);
     console.log(`  - SPARQL Explorer   : http://localhost:${PORT}/sparql-explorer`);
-    console.log(`  - SPARQL Endpoint   : http://localhost:${PORT}/sparql`);
-    console.log(`  - Raw RDF/Turtle    : http://localhost:${PORT}/data/paintings.ttl`);
+    console.log(`  - Eigen Pose RDF    : http://localhost:${PORT}/data/pose-dataset.ttl`);
+    console.log(`  - Pose Match API    : http://localhost:${PORT}/api/poses/match?poses=ArmsRaised&persons=6`);
     console.log(`=========================================================\n`);
   });
 }

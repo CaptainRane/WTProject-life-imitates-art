@@ -1,0 +1,120 @@
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix schema:  <https://schema.org/> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix wd:      <http://www.wikidata.org/entity/> .
+@prefix lia:     <http://lifeimitatesart.local/vocab#> .
+
+# ==============================================================================
+# Life Imitates Art — eigen pose-dataset (15 schilderijen)
+#
+# De onderwerpen zijn Wikidata-URI's: ik voeg mijn eigen termen (poses,
+# groepsgrootte) rechtstreeks toe aan bestaande Linked Data. Titel, kunstenaar,
+# afbeelding en afgebeelde onderwerpen komen uit Wikidata zelf.
+# Alle Wikidata-ID's zijn gecontroleerd op 5 december 2026.
+# Licentie: CC0, net als Wikidata.
+# ==============================================================================
+
+<> a schema:Dataset ;
+    schema:name "Life Imitates Art pose-dataset"@nl ;
+    dcterms:creator "Julian Van Deynse" ;
+    dcterms:created "2026-12-05" ;
+    schema:license <https://creativecommons.org/publicdomain/zero/1.0/> ;
+    dcterms:source <https://www.wikidata.org/> .
+
+# --- Eén persoon --------------------------------------------------------------
+
+wd:Q18891156 a lia:CuratedPainting ;
+    lia:titleNl "De Schreeuw"@nl ;
+    lia:hasPose lia:HandsOnFace , lia:Standing ;
+    lia:groupSize lia:Single ;
+    lia:poseNote "Een figuur op een brug houdt de handen tegen het hoofd (in de verte nog twee kleine figuren)."@nl .
+
+wd:Q311243 a lia:CuratedPainting ;
+    lia:titleNl "De wandelaar boven de nevelzee"@nl ;
+    lia:hasPose lia:Standing , lia:BackTurned ;
+    lia:groupSize lia:Single ;
+    lia:poseNote "Een man staat rechtop op een rots, met zijn rug naar de kijker."@nl .
+
+wd:Q185372 a lia:CuratedPainting ;
+    lia:titleNl "Meisje met de parel"@nl ;
+    lia:hasPose lia:CloseUp ;
+    lia:groupSize lia:Single ;
+    lia:poseNote "Close-up van een meisje dat over haar schouder naar de kijker kijkt."@nl .
+
+wd:Q167605 a lia:CuratedPainting ;
+    lia:titleNl "Het melkmeisje"@nl ;
+    lia:hasPose lia:Standing , lia:HandsTogether ;
+    lia:groupSize lia:Single ;
+    lia:poseNote "Een staande vrouw giet melk uit een kan, met beide handen samen voor haar lichaam."@nl .
+
+wd:Q19801071 a lia:CuratedPainting ;
+    lia:titleNl "Napoleon steekt de Alpen over"@nl ;
+    lia:hasPose lia:ArmsRaised ;
+    lia:groupSize lia:Single ;
+    lia:poseNote "Napoleon op een steigerend paard wijst met zijn rechterarm omhoog."@nl .
+
+wd:Q687182 a lia:CuratedPainting ;
+    lia:titleNl "Whistlers moeder (Compositie in grijs en zwart nr. 1)"@nl ;
+    lia:hasPose lia:Sitting , lia:HandsTogether ;
+    lia:groupSize lia:Single ;
+    lia:poseNote "Een vrouw zit rechtop in profiel, met de handen samen in haar schoot."@nl .
+
+wd:Q1065493 a lia:CuratedPainting ;
+    lia:titleNl "Ophelia"@nl ;
+    lia:hasPose lia:Reclining , lia:ArmsOutstretched ;
+    lia:groupSize lia:Single ;
+    lia:poseNote "Ophelia ligt op haar rug in het water, met de armen open naar de zijkant."@nl .
+
+# --- Koppel -------------------------------------------------------------------
+
+wd:Q220859 a lia:CuratedPainting ;
+    lia:titleNl "Portret van Giovanni Arnolfini en zijn vrouw"@nl ;
+    lia:hasPose lia:Standing , lia:ArmsRaised ;
+    lia:groupSize lia:Couple ;
+    lia:poseNote "Een staand koppel; de man heft zijn rechterhand op, de vrouw legt haar hand in de zijne."@nl .
+
+# --- Kleine groep -------------------------------------------------------------
+
+wd:Q19883545 a lia:CuratedPainting ;
+    lia:titleNl "De dans (I)"@nl ;
+    lia:hasPose lia:ArmsOutstretched ;
+    lia:groupSize lia:SmallGroup ;
+    lia:poseNote "Vijf dansers in een kring houden elkaars handen vast met gespreide armen."@nl .
+
+wd:Q1368055 a lia:CuratedPainting ;
+    lia:titleNl "De arenleesters"@nl ;
+    lia:hasPose lia:Bending ;
+    lia:groupSize lia:SmallGroup ;
+    lia:poseNote "Drie vrouwen buigen voorover om aren van het veld te rapen."@nl .
+
+# --- Menigte ------------------------------------------------------------------
+
+wd:Q29530 a lia:CuratedPainting ;
+    lia:titleNl "De Vrijheid leidt het volk"@nl ;
+    lia:hasPose lia:ArmsRaised , lia:Standing ;
+    lia:groupSize lia:Crowd ;
+    lia:poseNote "Marianne steekt de Franse vlag omhoog en leidt een menigte over een barricade."@nl .
+
+wd:Q1091086 a lia:CuratedPainting ;
+    lia:titleNl "De derde mei 1808"@nl ;
+    lia:hasPose lia:ArmsRaised , lia:Kneeling ;
+    lia:groupSize lia:Crowd ;
+    lia:poseNote "Een geknielde man in een wit hemd steekt de armen omhoog voor een vuurpeloton."@nl .
+
+wd:Q603751 a lia:CuratedPainting ;
+    lia:titleNl "De boerenbruiloft"@nl ;
+    lia:hasPose lia:Sitting ;
+    lia:groupSize lia:Crowd ;
+    lia:poseNote "Een volle schuur met gasten die aan een lange tafel zitten te eten."@nl .
+
+wd:Q3203172 a lia:CuratedPainting ;
+    lia:titleNl "De intrede van Christus in Brussel in 1889"@nl ;
+    lia:hasPose lia:Standing ;
+    lia:groupSize lia:Crowd ;
+    lia:poseNote "Een enorme, dicht opeengepakte menigte met maskers stroomt door een straat."@nl .
+
+wd:Q1044742 a lia:CuratedPainting ;
+    lia:titleNl "Een zondagmiddag op het eiland La Grande Jatte"@nl ;
+    lia:hasPose lia:Standing , lia:Sitting ;
+    lia:groupSize lia:Crowd ;
+    lia:poseNote "Veel mensen staan, zitten en liggen op een zonnige rivieroever."@nl .

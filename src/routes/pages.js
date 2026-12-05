@@ -1,7 +1,8 @@
 /**
  * Life Imitates Art — Server-Rendered HTML Pages
- * Includes Content Negotiation on /paintings/:id (HTML vs Turtle vs JSON-LD)
- * and semantic Microformats2 markup on /blog/:slug (ready for Webmention in Phase 2).
+ * Powered by Comunica over Wikidata RDF + Julian's pose-dataset.ttl.
+ * Supports RDF Content Negotiation on /paintings/:id (HTML, Turtle, JSON-LD)
+ * and Microformats2 (h-entry) on /blog/:slug.
  */
 
 import { Router } from 'express';
@@ -12,119 +13,143 @@ export const pagesRouter = Router();
 
 const SPARQL_PRESETS = [
   {
-    id: 'all-crowd',
-    title: 'Menigte / veel mensen (Projection Mapping)',
-    description: 'Vindt schilderijen met een grote groep mensen (lia:personCount = "crowd").',
-    query: `SELECT ?id ?title ?artist ?museum ?date
+    id: 'federated-poses',
+    mode: 'local',
+    title: 'Gefedereerd: Pose-dataset + Wikidata',
+    description: 'Combineert pose-dataset.ttl (poses & groepsgrootte) met Wikidata-metadata (kunstenaar & afbeelding).',
+    query: `SELECT ?painting ?titel ?kunstenaar ?pose ?groep
+WHERE {
+  ?painting a lia:CuratedPainting ;
+            lia:titleNl ?titel ;
+            lia:hasPose ?poseUri ;
+            lia:groupSize ?gsUri ;
+            wdt:P170/rdfs:label ?kunstenaar .
+  ?poseUri rdfs:label ?pose .
+  ?gsUri rdfs:label ?groep .
+  FILTER(LANG(?pose) = "nl" && LANG(?groep) = "nl" && LANG(?kunstenaar) = "en")
+}
+ORDER BY ?groep ?titel`,
+  },
+  {
+    id: 'arms-raised',
+    mode: 'local',
+    title: 'Armen omhoog (Projection Mapping query)',
+    description: 'Exact de query die de projectie gebruikt wanneer iemand een arm omhoog steekt.',
+    query: `SELECT ?painting ?titel ?groep ?notitie ?afbeelding
+WHERE {
+  ?painting a lia:CuratedPainting ;
+            lia:titleNl ?titel ;
+            lia:hasPose lia:ArmsRaised ;
+            lia:groupSize/rdfs:label ?groep ;
+            lia:poseNote ?notitie ;
+            wdt:P18 ?afbeelding .
+  FILTER(LANG(?groep) = "nl")
+}
+ORDER BY ?titel`,
+  },
+  {
+    id: 'top-depicts',
+    mode: 'local',
+    title: 'Meest afgebeelde onderwerpen (wdt:P180)',
+    description: 'Telt de populairste Wikidata "beeldt af"-onderwerpen in het Nederlands.',
+    query: `SELECT ?onderwerp (COUNT(DISTINCT ?p) AS ?aantal)
 WHERE {
   ?p a schema:Painting ;
-     schema:identifier ?id ;
-     schema:name ?title ;
-     schema:creator/foaf:name ?artist ;
-     schema:dateCreated ?date ;
-     lia:museumSource ?museum ;
-     lia:personCount "crowd" .
+     wdt:P180 ?d .
+  ?d rdfs:label ?onderwerp .
+  FILTER(LANG(?onderwerp) = "nl")
 }
-ORDER BY ?title
+GROUP BY ?onderwerp
+ORDER BY DESC(?aantal)
 LIMIT 25`,
   },
   {
-    id: 'poses-breakdown',
-    title: 'Verdeling van poses in de collectie',
-    description: 'Telt hoeveel schilderijen elke pose-tag bevatten (voor TensorFlow Pose Matching).',
-    query: `SELECT ?pose (COUNT(DISTINCT ?p) AS ?aantal)
+    id: 'crowd-paintings',
+    mode: 'local',
+    title: 'Menigte / veel mensen in de gang',
+    description: 'Schilderijen uit pose-dataset.ttl voor wanneer er veel mensen voor de camera staan.',
+    query: `SELECT ?painting ?titel ?notitie ?afbeelding
 WHERE {
-  ?p a schema:Painting ;
-     lia:poseTag ?pose .
+  ?painting a lia:CuratedPainting ;
+            lia:titleNl ?titel ;
+            lia:groupSize lia:Crowd ;
+            lia:poseNote ?notitie ;
+            wdt:P18 ?afbeelding .
 }
-GROUP BY ?pose
-ORDER BY DESC(?aantal)`,
+ORDER BY ?titel`,
   },
   {
-    id: 'wikidata-links',
-    title: 'Linked Data: Wikidata & Getty AAT links',
-    description: 'Toont schilderijen met externe owl:sameAs Linked Data URI\'s.',
-    query: `SELECT ?title ?artist ?externalUri
-WHERE {
-  ?p a schema:Painting ;
-     schema:name ?title ;
-     schema:creator/foaf:name ?artist ;
-     owl:sameAs ?externalUri .
-  FILTER(CONTAINS(STR(?externalUri), "wikidata.org") || CONTAINS(STR(?externalUri), "getty.edu"))
-}
-ORDER BY ?title
-LIMIT 30`,
-  },
-  {
-    id: 'top-artists',
-    title: 'Top kunstenaars in de RDF Knowledge Graph',
-    description: 'Groepeert alle schilderijen per kunstenaar via foaf:Person.',
-    query: `SELECT ?artist (COUNT(?p) AS ?werken)
-WHERE {
-  ?p a schema:Painting ;
-     schema:creator ?a .
-  ?a foaf:name ?artist .
-}
-GROUP BY ?artist
-ORDER BY DESC(?werken) ?artist
-LIMIT 20`,
-  },
-  {
-    id: 'blue-water',
-    title: 'Beschrijving zoeken: blauw + water',
-    description: 'Voorbeeld van meertalige beschrijving-filtering via SPARQL.',
-    query: `SELECT ?id ?title ?artist ?color ?desc
-WHERE {
-  ?p a schema:Painting ;
-     schema:identifier ?id ;
-     schema:name ?title ;
-     schema:creator/foaf:name ?artist ;
-     lia:dominantColor ?color ;
-     lia:visualDescription ?desc ;
-     lia:searchText ?text .
-  FILTER(CONTAINS(LCASE(?text), "blauw"))
-  FILTER(CONTAINS(LCASE(?text), "water"))
-}
-ORDER BY ?title`,
-  },
-  {
-    id: 'blog-linked',
-    title: 'Blogposts gelinkt aan schilderijen',
-    description: 'Verbindt lia:ArtBlogPost resources met hun bijhorende schema:Painting in RDF.',
-    query: `SELECT ?headline ?author ?date ?paintingTitle ?artist
+    id: 'blog-wikidata',
+    mode: 'local',
+    title: 'Blogposts gelinkt aan Wikidata-schilderijen',
+    description: 'Verbindt lia:ArtBlogPost met het bijhorende Wikidata-schilderij.',
+    query: `SELECT ?headline ?author ?date ?painting ?titel
 WHERE {
   ?post a lia:ArtBlogPost ;
         schema:headline ?headline ;
         schema:author ?author ;
         schema:datePublished ?date ;
-        lia:depictsPainting ?p .
-  ?p schema:name ?paintingTitle ;
-     schema:creator/foaf:name ?artist .
+        lia:depictsPainting ?painting .
+  ?painting lia:titleNl ?titel .
 }
 ORDER BY DESC(?date)`,
+  },
+  {
+    id: 'live-wikidata-federation',
+    mode: 'wikidata',
+    title: 'LIVE federatie: Wikidata endpoint + pose-dataset.ttl',
+    description: 'Bevraagt live https://query.wikidata.org/sparql én je lokale pose-dataset.ttl via Comunica.',
+    query: `SELECT ?painting ?titel ?pose ?inception
+WHERE {
+  ?painting a lia:CuratedPainting ;
+            lia:titleNl ?titel ;
+            lia:hasPose/rdfs:label ?pose ;
+            wdt:P571 ?inception .
+  FILTER(LANG(?pose) = "nl")
+}
+LIMIT 15`,
+  },
+  {
+    id: 'live-dmg',
+    mode: 'dmg',
+    title: 'LIVE Design Museum Gent (stad.gent/sparql)',
+    description: 'Bevraagt de bestaande Linked Open Data (CIDOC-CRM / LDES) van Design Museum Gent via Comunica.',
+    query: `PREFIX cidoc: <http://www.cidoc-crm.org/cidoc-crm/>
+
+SELECT DISTINCT ?object ?title ?beschrijving
+FROM <http://stad.gent/ldes/dmg>
+WHERE {
+  ?object cidoc:P102_has_title ?title ;
+          cidoc:P3_has_note ?beschrijving .
+}
+LIMIT 15`,
   },
 ];
 
 // Home: Progressive Painting Description Search + Gallery
-pagesRouter.get('/', (req, res) => {
-  const { q = '', color = '', personCount = '', pose = '', museum = '' } = req.query;
-  const stats = knowledgeGraph.getStats();
-  const initialSearch = knowledgeGraph.searchPaintings({
-    q: String(q),
-    color: String(color),
-    personCount: String(personCount),
-    pose: String(pose),
-    museum: String(museum),
-    limit: 24,
-  });
+pagesRouter.get('/', async (req, res, next) => {
+  try {
+    const { q = '', pose = '', groupSize = '', collection = '', curated = '' } = req.query;
+    const stats = knowledgeGraph.getStats();
+    const initialSearch = await knowledgeGraph.searchPaintings({
+      q: String(q),
+      pose: String(pose),
+      groupSize: String(groupSize),
+      collection: String(collection),
+      curatedOnly: curated === '1' || curated === 'true',
+      limit: 24,
+    });
 
-  res.render('index', {
-    pageTitle: 'Ontdek & Beschrijf Schilderijen',
-    activeNav: 'home',
-    stats,
-    initialSearch,
-    filters: { q, color, personCount, pose, museum },
-  });
+    res.render('index', {
+      pageTitle: 'Virtueel Museum & Linked Data Zoeker',
+      activeNav: 'home',
+      stats,
+      initialSearch,
+      filters: { q, pose, groupSize, collection, curated },
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 // Painting Detail Page (supports RDF content negotiation!)
@@ -135,7 +160,7 @@ pagesRouter.get('/paintings/:id', async (req, res, next) => {
 
     // Linked Data Content Negotiation
     if (!accept.includes('text/html') && accept.includes('text/turtle')) {
-      const ttl = knowledgeGraph.serializePaintingTurtle(id);
+      const ttl = await knowledgeGraph.serializePaintingTurtle(id);
       if (!ttl) return res.status(404).type('text/plain').send('Not found');
       res.set('Content-Type', 'text/turtle; charset=utf-8');
       return res.send(ttl);
@@ -152,17 +177,21 @@ pagesRouter.get('/paintings/:id', async (req, res, next) => {
       return res.status(404).render('not-found', {
         pageTitle: 'Schilderij niet gevonden',
         activeNav: 'home',
-        message: `Geen schilderij gevonden met ID "${id}".`,
+        message: `Geen schilderij gevonden met Wikidata ID "${id}".`,
       });
     }
 
-    const relatedPosts = await getPostsForPainting(id);
+    const [relatedPosts, turtlePreview] = await Promise.all([
+      getPostsForPainting(painting.id),
+      knowledgeGraph.serializePaintingTurtle(painting.id),
+    ]);
+
     res.render('painting', {
       pageTitle: `${painting.title} — ${painting.artist}`,
       activeNav: 'home',
       painting,
       relatedPosts,
-      turtlePreview: knowledgeGraph.serializePaintingTurtle(id),
+      turtlePreview,
     });
   } catch (err) {
     next(err);
@@ -184,47 +213,63 @@ pagesRouter.get('/blog', async (_req, res, next) => {
 });
 
 // New Blog Post form
-pagesRouter.get('/blog/new', (req, res) => {
-  const preselectedId = String(req.query.painting || '');
-  const allPaintings = knowledgeGraph.searchPaintings({ limit: 200 }).exactMatches;
-  const preselected = preselectedId ? knowledgeGraph.getPaintingById(preselectedId) : null;
+pagesRouter.get('/blog/new', async (req, res, next) => {
+  try {
+    const preselectedId = String(req.query.painting || '');
+    const allPaintings = (await knowledgeGraph.searchPaintings({ limit: 200 })).exactMatches;
+    const preselected = preselectedId ? knowledgeGraph.getPaintingById(preselectedId) : null;
 
-  res.render('blog-new', {
-    pageTitle: 'Nieuwe Blogpost',
-    activeNav: 'blog',
-    paintings: allPaintings,
-    preselected,
-    error: null,
-    form: {
-      title: preselected ? `${preselected.title} — ${preselected.artist}` : '',
-      author: 'Julian Van Deynse',
-      paintingId: preselected ? preselected.id : '',
-      body: preselected ? preselected.visualDescription : '',
-      tags: preselected ? [preselected.dominantColor, preselected.personCount, ...preselected.poses].join(', ') : '',
-    },
-  });
+    res.render('blog-new', {
+      pageTitle: 'Nieuwe Blogpost',
+      activeNav: 'blog',
+      paintings: allPaintings,
+      preselected,
+      error: null,
+      form: {
+        title: preselected ? `${preselected.title} — ${preselected.artist}` : '',
+        author: 'Julian Van Deynse',
+        paintingId: preselected ? preselected.id : '',
+        body: preselected ? preselected.poseNote || preselected.description : '',
+        tags: preselected
+          ? [
+              ...preselected.poses.map((po) => po.labelNl),
+              preselected.groupSize?.labelNl,
+              ...preselected.depicts.slice(0, 3).map((d) => d.label),
+            ]
+              .filter(Boolean)
+              .join(', ')
+          : '',
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
-// Create Blog Post (updates RDF store + RSS feed immediately)
-pagesRouter.post('/blog/new', async (req, res) => {
+// Create Blog Post (updates Comunica postsStore + RSS 2.0 feed immediately)
+pagesRouter.post('/blog/new', async (req, res, next) => {
   const { title, author, paintingId, body, tags } = req.body;
   try {
     const post = await createPost({ title, author, paintingId, body, tags });
     return res.redirect(`/blog/${post.slug}?published=1`);
   } catch (err) {
-    const allPaintings = knowledgeGraph.searchPaintings({ limit: 200 }).exactMatches;
-    return res.status(400).render('blog-new', {
-      pageTitle: 'Nieuwe Blogpost',
-      activeNav: 'blog',
-      paintings: allPaintings,
-      preselected: null,
-      error: err.message,
-      form: { title, author, paintingId, body, tags },
-    });
+    try {
+      const allPaintings = (await knowledgeGraph.searchPaintings({ limit: 200 })).exactMatches;
+      return res.status(400).render('blog-new', {
+        pageTitle: 'Nieuwe Blogpost',
+        activeNav: 'blog',
+        paintings: allPaintings,
+        preselected: null,
+        error: err.message,
+        form: { title, author, paintingId, body, tags },
+      });
+    } catch (inner) {
+      return next(inner);
+    }
   }
 });
 
-// Individual Blog Post (Microformats2 h-entry + JSON-LD + Webmention-ready)
+// Individual Blog Post (Microformats2 h-entry + Webmention-ready)
 pagesRouter.get('/blog/:slug', async (req, res, next) => {
   try {
     const post = await getPostBySlug(req.params.slug);
@@ -248,22 +293,22 @@ pagesRouter.get('/blog/:slug', async (req, res, next) => {
   }
 });
 
-// Interactive SPARQL Workbench
+// Interactive Comunica SPARQL Explorer
 pagesRouter.get('/sparql-explorer', (_req, res) => {
   const stats = knowledgeGraph.getStats();
   res.render('sparql-explorer', {
-    pageTitle: 'SPARQL Explorer',
+    pageTitle: 'Comunica SPARQL Explorer',
     activeNav: 'sparql',
     stats,
     presets: SPARQL_PRESETS,
   });
 });
 
-// Roadmap & 7 SMART Topics Tracker
+// Roadmap & 6 Topics Tracker (revised after lecturer feedback; SOLID removed)
 pagesRouter.get('/roadmap', (_req, res) => {
   const stats = knowledgeGraph.getStats();
   res.render('roadmap', {
-    pageTitle: 'Project Roadmap & SMART Doelen',
+    pageTitle: 'Project Roadmap & 6 Topics',
     activeNav: 'roadmap',
     stats,
   });

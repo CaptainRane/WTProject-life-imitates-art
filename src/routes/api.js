@@ -1,5 +1,5 @@
 /**
- * Life Imitates Art — Linked Data, SPARQL 1.1 Protocol & REST API Routes
+ * Life Imitates Art — Comunica SPARQL, Linked Data & Pose Matching API Routes
  */
 
 import fs from 'node:fs/promises';
@@ -15,9 +15,10 @@ const DATA_DIR = path.resolve(__dirname, '../../data');
 export const apiRouter = Router();
 
 /**
- * W3C SPARQL 1.1 Protocol Endpoint (GET & POST /sparql)
+ * Comunica SPARQL query runner (supports local multi-source federation,
+ * live Wikidata + pose-dataset federation, and live Design Museum Gent).
  */
-function handleSparql(req, res) {
+async function handleSparql(req, res) {
   const query =
     req.method === 'GET'
       ? req.query.query
@@ -25,20 +26,24 @@ function handleSparql(req, res) {
         ? req.body
         : req.body?.query;
 
+  const rawMode =
+    req.method === 'GET' ? req.query.mode : req.body?.mode;
+  const mode = ['local', 'wikidata', 'dmg'].includes(rawMode) ? rawMode : 'local';
+
   if (!query || !String(query).trim()) {
     return res.status(400).json({
-      error: 'Geen SPARQL query meegegeven. Gebruik ?query=... of POST { "query": "..." }.',
+      error: 'Geen SPARQL query meegegeven. Gebruik ?query=... of POST { "query": "...", "mode": "local|wikidata|dmg" }.',
     });
   }
 
   try {
-    const result = knowledgeGraph.runSparql(String(query));
+    const result = await knowledgeGraph.runSparql(String(query), { mode });
     if (result.type === 'select') {
       res.set('Content-Type', 'application/sparql-results+json; charset=utf-8');
       return res.json({
         head: { vars: result.variables },
         results: { bindings: result.bindings },
-        meta: { count: result.count, elapsedMs: result.elapsedMs },
+        meta: { count: result.count, elapsedMs: result.elapsedMs, mode: result.mode },
       });
     }
     if (result.type === 'ask') {
@@ -46,13 +51,13 @@ function handleSparql(req, res) {
       return res.json({
         head: {},
         boolean: result.boolean,
-        meta: { elapsedMs: result.elapsedMs },
+        meta: { elapsedMs: result.elapsedMs, mode: result.mode },
       });
     }
     return res.json(result);
   } catch (err) {
     return res.status(400).json({
-      error: 'SPARQL syntax- of uitvoeringsfout',
+      error: 'SPARQL syntax- of uitvoeringsfout (Comunica)',
       details: err.message,
     });
   }
@@ -62,19 +67,49 @@ apiRouter.get('/sparql', handleSparql);
 apiRouter.post('/sparql', handleSparql);
 
 /**
- * Progressive description narrowing search API
+ * Progressive multilingual description & facet search
  */
-apiRouter.get('/api/search', (req, res) => {
-  const { q = '', color = '', personCount = '', pose = '', museum = '', limit = 36 } = req.query;
-  const results = knowledgeGraph.searchPaintings({
-    q: String(q),
-    color: String(color),
-    personCount: String(personCount),
-    pose: String(pose),
-    museum: String(museum),
-    limit: Math.min(Number(limit) || 36, 200),
-  });
-  res.json(results);
+apiRouter.get('/api/search', async (req, res, next) => {
+  try {
+    const {
+      q = '',
+      pose = '',
+      groupSize = '',
+      collection = '',
+      curated = '',
+      limit = 36,
+    } = req.query;
+
+    const results = await knowledgeGraph.searchPaintings({
+      q: String(q),
+      pose: String(pose),
+      groupSize: String(groupSize),
+      collection: String(collection),
+      curatedOnly: curated === '1' || curated === 'true',
+      limit: Math.min(Number(limit) || 36, 200),
+    });
+    res.json(results);
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * Pose + person-count matcher (used by Interactive Projection Mapping & p5.js overlay)
+ * Example: GET /api/poses/match?poses=ArmsRaised,Standing&persons=6
+ */
+apiRouter.get('/api/poses/match', async (req, res, next) => {
+  try {
+    const poses = String(req.query.poses || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const personCount = Number(req.query.persons ?? 1);
+    const result = await knowledgeGraph.matchPose({ poses, personCount });
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
 });
 
 apiRouter.get('/api/stats', (_req, res) => {
@@ -84,11 +119,15 @@ apiRouter.get('/api/stats', (_req, res) => {
 /**
  * Individual Painting Linked Data endpoints (Content Negotiation + explicit extensions)
  */
-apiRouter.get('/paintings/:id.ttl', (req, res) => {
-  const ttl = knowledgeGraph.serializePaintingTurtle(req.params.id);
-  if (!ttl) return res.status(404).type('text/plain').send('Painting not found');
-  res.set('Content-Type', 'text/turtle; charset=utf-8');
-  res.send(ttl);
+apiRouter.get('/paintings/:id.ttl', async (req, res, next) => {
+  try {
+    const ttl = await knowledgeGraph.serializePaintingTurtle(req.params.id);
+    if (!ttl) return res.status(404).type('text/plain').send('Painting not found');
+    res.set('Content-Type', 'text/turtle; charset=utf-8');
+    res.send(ttl);
+  } catch (err) {
+    next(err);
+  }
 });
 
 apiRouter.get('/paintings/:id.jsonld', (req, res) => {
@@ -98,47 +137,52 @@ apiRouter.get('/paintings/:id.jsonld', (req, res) => {
   res.json(painting.jsonLd);
 });
 
-apiRouter.get('/api/paintings/:id', (req, res) => {
-  const accept = req.headers.accept || '';
-  if (accept.includes('text/turtle')) {
-    const ttl = knowledgeGraph.serializePaintingTurtle(req.params.id);
-    if (!ttl) return res.status(404).type('text/plain').send('Painting not found');
-    res.set('Content-Type', 'text/turtle; charset=utf-8');
-    return res.send(ttl);
-  }
+apiRouter.get('/api/paintings/:id', async (req, res, next) => {
+  try {
+    const accept = req.headers.accept || '';
+    if (accept.includes('text/turtle')) {
+      const ttl = await knowledgeGraph.serializePaintingTurtle(req.params.id);
+      if (!ttl) return res.status(404).type('text/plain').send('Painting not found');
+      res.set('Content-Type', 'text/turtle; charset=utf-8');
+      return res.send(ttl);
+    }
 
-  const painting = knowledgeGraph.getPaintingById(req.params.id);
-  if (!painting) return res.status(404).json({ error: 'Painting not found' });
+    const painting = knowledgeGraph.getPaintingById(req.params.id);
+    if (!painting) return res.status(404).json({ error: 'Painting not found' });
 
-  if (accept.includes('application/ld+json')) {
-    res.set('Content-Type', 'application/ld+json; charset=utf-8');
-    return res.json(painting.jsonLd);
+    if (accept.includes('application/ld+json')) {
+      res.set('Content-Type', 'application/ld+json; charset=utf-8');
+      return res.json(painting.jsonLd);
+    }
+    return res.json(painting);
+  } catch (err) {
+    next(err);
   }
-  return res.json(painting);
 });
 
 /**
- * Raw RDF/Turtle dataset & ontology downloads
+ * Published RDF/Turtle files (Linked Data Doel 2: herbruikbaar voor iedereen!)
  */
-apiRouter.get('/data/paintings.ttl', async (_req, res, next) => {
+async function serveTurtleFile(filename, res, next) {
   try {
-    const ttl = await fs.readFile(path.join(DATA_DIR, 'paintings.ttl'), 'utf8');
+    const ttl = await fs.readFile(path.join(DATA_DIR, filename), 'utf8');
     res.set('Content-Type', 'text/turtle; charset=utf-8');
+    res.set('Access-Control-Allow-Origin', '*');
     res.send(ttl);
   } catch (err) {
     next(err);
   }
-});
+}
 
-apiRouter.get('/data/ontology.ttl', async (_req, res, next) => {
-  try {
-    const ttl = await fs.readFile(path.join(DATA_DIR, 'ontology.ttl'), 'utf8');
-    res.set('Content-Type', 'text/turtle; charset=utf-8');
-    res.send(ttl);
-  } catch (err) {
-    next(err);
-  }
-});
+apiRouter.get('/data/pose-dataset.ttl', (_req, res, next) =>
+  serveTurtleFile('pose-dataset.ttl', res, next)
+);
+apiRouter.get('/data/ontology.ttl', (_req, res, next) =>
+  serveTurtleFile('ontology.ttl', res, next)
+);
+apiRouter.get('/data/wikidata-paintings.ttl', (_req, res, next) =>
+  serveTurtleFile('wikidata-paintings.ttl', res, next)
+);
 
 /**
  * Blog Posts REST API
@@ -161,10 +205,9 @@ apiRouter.post('/api/posts', async (req, res) => {
 });
 
 /**
- * Safe museum image proxy (allowlisted hosts only) for CORS-safe Canvas pixel analysis
- * (used in Phase 3 Interactive Generative Art & Phase 5 Projection Mapping)
+ * CORS-safe Wikimedia Commons image proxy for p5.js emoji-grid & pixel distortion
  */
-const ALLOWED_IMAGE_HOSTS = new Set(['www.artic.edu', 'images.metmuseum.org']);
+const ALLOWED_IMAGE_HOSTS = new Set(['commons.wikimedia.org', 'upload.wikimedia.org']);
 
 apiRouter.get('/api/image-proxy', async (req, res) => {
   const rawUrl = String(req.query.url || '');
@@ -181,13 +224,17 @@ apiRouter.get('/api/image-proxy', async (req, res) => {
 
   try {
     const upstream = await fetch(parsed.href, {
-      headers: { 'User-Agent': 'LifeImitatesArt/1.0' },
+      headers: {
+        'User-Agent': 'LifeImitatesArt-OdiseeProject/0.2 (Web Technology course)',
+      },
+      redirect: 'follow',
     });
     if (!upstream.ok) return res.status(upstream.status).send('Image fetch failed');
     const contentType = upstream.headers.get('content-type') || 'image/jpeg';
     const buf = Buffer.from(await upstream.arrayBuffer());
     res.set('Content-Type', contentType);
     res.set('Cache-Control', 'public, max-age=86400');
+    res.set('Access-Control-Allow-Origin', '*');
     res.send(buf);
   } catch (err) {
     res.status(502).send(`Image proxy error: ${err.message}`);

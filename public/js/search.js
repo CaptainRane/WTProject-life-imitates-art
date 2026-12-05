@@ -1,15 +1,13 @@
 /**
- * Life Imitates Art — Progressive Painting Description Search
- * Queries /api/search live as the user types, updating the narrowing scope funnel,
- * live SPARQL query preview, exact matches, and closest-match suggestions.
+ * Life Imitates Art — Progressive Multilingual Search (Wikidata + pose-dataset.ttl)
  */
 
 const input = document.getElementById('description-input');
 const clearBtn = document.getElementById('clear-search');
-const facetColor = document.getElementById('facet-color');
-const facetPersons = document.getElementById('facet-persons');
 const facetPose = document.getElementById('facet-pose');
-const facetMuseum = document.getElementById('facet-museum');
+const facetGroup = document.getElementById('facet-group');
+const facetCollection = document.getElementById('facet-collection');
+const facetCurated = document.getElementById('facet-curated');
 
 const scopeFunnel = document.getElementById('scope-funnel');
 const timingEl = document.getElementById('search-timing');
@@ -33,11 +31,24 @@ function escapeHtml(str = '') {
 }
 
 function renderPaintingCard(p, showMatchInfo = false) {
-  const museumShort = p.museumSource.includes('Metropolitan') ? 'The Met' : 'AIC';
-  const excerpt =
-    p.visualDescription.length > 125
-      ? `${p.visualDescription.slice(0, 125)}…`
-      : p.visualDescription;
+  const poseTags = (p.poses || [])
+    .slice(0, 2)
+    .map((po) => `<span class="tag tag-soft">${escapeHtml(po.labelNl || po.id)}</span>`)
+    .join('');
+
+  const groupTag = p.groupSize
+    ? `<span class="tag">${escapeHtml(p.groupSize.labelNl || p.groupSize.id)}</span>`
+    : '';
+
+  let excerpt = '';
+  if (p.poseNote) {
+    excerpt = p.poseNote;
+  } else if (p.depicts?.length) {
+    const names = p.depicts.slice(0, 6).map((d) => d.label).join(', ');
+    excerpt = `Beeldt af: ${names}${p.depicts.length > 6 ? '…' : ''}`;
+  } else {
+    excerpt = p.description || '';
+  }
 
   const matchHtml =
     showMatchInfo && p.matchedTokens?.length
@@ -45,19 +56,19 @@ function renderPaintingCard(p, showMatchInfo = false) {
       : '';
 
   return `
-    <article class="painting-card">
+    <article class="painting-card ${p.isCurated ? 'card-curated' : ''}">
       <a href="/paintings/${encodeURIComponent(p.id)}" class="painting-thumb-wrap">
         <img src="${escapeHtml(p.thumb)}" alt="${escapeHtml(p.title)}" loading="lazy" />
-        <span class="color-dot" style="background:${escapeHtml(p.colorHex)}" title="Dominante kleur: ${escapeHtml(p.dominantColor)}"></span>
+        ${p.isCurated ? '<span class="curated-badge">Pose-dataset</span>' : ''}
       </a>
       <div class="painting-body">
         <div class="painting-meta-top">
-          <span class="tag">${escapeHtml(p.personCount)}</span>
-          ${p.poses?.[0] ? `<span class="tag tag-soft">${escapeHtml(p.poses[0])}</span>` : ''}
-          <span class="museum-badge">${museumShort}</span>
+          ${groupTag}
+          ${poseTags}
+          <span class="museum-badge mono">${escapeHtml(p.id)}</span>
         </div>
         <h3><a href="/paintings/${encodeURIComponent(p.id)}">${escapeHtml(p.title)}</a></h3>
-        <p class="artist-line">${escapeHtml(p.artist)} · ${escapeHtml(p.date)}</p>
+        <p class="artist-line">${escapeHtml(p.artist)} · ${escapeHtml(p.year)}</p>
         <p class="painting-excerpt">${escapeHtml(excerpt)}</p>
         ${matchHtml}
       </div>
@@ -68,13 +79,12 @@ function renderPaintingCard(p, showMatchInfo = false) {
 async function runLiveSearch() {
   const params = new URLSearchParams();
   if (input.value.trim()) params.set('q', input.value.trim());
-  if (facetColor.value) params.set('color', facetColor.value);
-  if (facetPersons.value) params.set('personCount', facetPersons.value);
   if (facetPose.value) params.set('pose', facetPose.value);
-  if (facetMuseum.value) params.set('museum', facetMuseum.value);
+  if (facetGroup.value) params.set('groupSize', facetGroup.value);
+  if (facetCollection.value) params.set('collection', facetCollection.value);
+  if (facetCurated.checked) params.set('curated', '1');
   params.set('limit', '36');
 
-  // Keep URL shareable without reloading
   const urlParams = new URLSearchParams(params);
   urlParams.delete('limit');
   const nextUrl = urlParams.toString() ? `/?${urlParams.toString()}` : '/';
@@ -87,8 +97,8 @@ async function runLiveSearch() {
     timingEl.textContent = `${data.elapsedMs} ms`;
     sparqlCode.textContent = data.sparqlQuery;
 
-    // Update progressive narrowing funnel
-    let funnelHtml = `<span class="scope-pill total"><strong>${data.totalInGraph}</strong> in RDF Graph</span>`;
+    // Narrowing funnel
+    let funnelHtml = `<span class="scope-pill total"><strong>${data.totalInGraph}</strong> in Wikidata-graaf</span>`;
     if (data.totalAfterFacets !== data.totalInGraph) {
       funnelHtml += `<span class="scope-arrow">→</span><span class="scope-pill">Filters: <strong>${data.totalAfterFacets}</strong></span>`;
     }
@@ -102,12 +112,10 @@ async function runLiveSearch() {
     }
     scopeFunnel.innerHTML = funnelHtml;
 
-    // Update exact matches
-    if (data.tokens.length > 0) {
-      resultsHeading.textContent = `Exacte matches (${data.exactCount})`;
-    } else {
-      resultsHeading.textContent = `Collectie (${data.totalAfterFacets} schilderijen)`;
-    }
+    resultsHeading.textContent =
+      data.tokens.length > 0
+        ? `Exacte matches (${data.exactCount})`
+        : `Collectie (${data.totalAfterFacets} schilderijen)`;
 
     if (data.exactMatches.length > 0) {
       resultsGrid.innerHTML = data.exactMatches
@@ -118,14 +126,13 @@ async function runLiveSearch() {
         <div class="info-card" style="grid-column: 1 / -1;">
           <h3>Geen schilderij bevat álle trefwoorden tegelijk</h3>
           <p class="muted">
-            Geen probleem — bekijk hieronder de schilderijen die er het <strong>dichtst bij aanleunen</strong>,
+            Bekijk hieronder de schilderijen die er het <strong>dichtst bij aanleunen</strong>,
             of verwijder een te specifiek woord.
           </p>
         </div>
       `;
     }
 
-    // Update closest matches ("dichtst bij aanleunen")
     if (data.closestMatches.length > 0) {
       closestSection.classList.remove('hidden');
       closestGrid.innerHTML = data.closestMatches
@@ -146,17 +153,17 @@ function scheduleSearch() {
 }
 
 input?.addEventListener('input', scheduleSearch);
-facetColor?.addEventListener('change', runLiveSearch);
-facetPersons?.addEventListener('change', runLiveSearch);
 facetPose?.addEventListener('change', runLiveSearch);
-facetMuseum?.addEventListener('change', runLiveSearch);
+facetGroup?.addEventListener('change', runLiveSearch);
+facetCollection?.addEventListener('change', runLiveSearch);
+facetCurated?.addEventListener('change', runLiveSearch);
 
 clearBtn?.addEventListener('click', () => {
   input.value = '';
-  facetColor.value = '';
-  facetPersons.value = '';
   facetPose.value = '';
-  facetMuseum.value = '';
+  facetGroup.value = '';
+  facetCollection.value = '';
+  facetCurated.checked = false;
   runLiveSearch();
   input.focus();
 });
@@ -171,5 +178,5 @@ document.querySelectorAll('.chip-example').forEach((btn) => {
 
 toggleSparqlBtn?.addEventListener('click', () => {
   const isHidden = sparqlBox.classList.toggle('hidden');
-  toggleSparqlBtn.textContent = isHidden ? 'Bekijk live SPARQL query' : 'Verberg live SPARQL query';
+  toggleSparqlBtn.textContent = isHidden ? 'Bekijk SPARQL query' : 'Verberg SPARQL query';
 });

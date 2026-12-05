@@ -1,8 +1,10 @@
 /**
  * Life Imitates Art — RSS 2.0 Feed Route (/rss.xml & /feed.xml)
  *
- * Standards-compliant RSS 2.0 feed with Dublin Core creator, Atom self-link,
- * artwork image enclosures, categories, and full HTML content:encoded.
+ * Compliant with W3C Feed Validation Service:
+ *  - 10 most recent painting blog posts
+ *  - Atom self-link, Dublin Core creator, categories, full HTML content:encoded
+ *  - Media RSS (<media:thumbnail> & <media:content>) for painting thumbnails
  */
 
 import { Router } from 'express';
@@ -20,7 +22,7 @@ function escapeXml(str = '') {
 }
 
 export async function buildRssXml(baseUrl) {
-  const posts = await getAllPosts();
+  const posts = (await getAllPosts()).slice(0, 10);
   const lastBuildDate = posts.length
     ? new Date(posts[0].publishedAt).toUTCString()
     : new Date().toUTCString();
@@ -33,19 +35,22 @@ export async function buildRssXml(baseUrl) {
         .map((t) => `      <category>${escapeXml(t)}</category>`)
         .join('\n');
 
-      const enclosure = post.painting?.image
-        ? `      <enclosure url="${escapeXml(post.painting.image)}" type="image/jpeg" length="0" />`
+      const mediaXml = post.painting?.thumb
+        ? [
+            `      <media:thumbnail url="${escapeXml(post.painting.thumb)}" width="480" />`,
+            `      <media:content url="${escapeXml(post.painting.image)}" medium="image" />`,
+          ].join('\n')
         : '';
 
       const htmlBody = [
         post.painting
-          ? `<p><img src="${escapeXml(post.painting.image)}" alt="${escapeXml(post.painting.title)}" style="max-width:100%;" /></p>`
+          ? `<p><img src="${escapeXml(post.painting.thumb)}" alt="${escapeXml(post.painting.title)}" /></p>`
           : '',
         ...post.body
           .split(/\n\n+/)
           .map((para) => `<p>${escapeXml(para)}</p>`),
         post.painting
-          ? `<p><em>Linked Data URI: <a href="${baseUrl}/paintings/${escapeXml(post.painting.id)}">${escapeXml(post.painting.uri)}</a></em></p>`
+          ? `<p><em>Linked Data (Wikidata): <a href="${escapeXml(post.painting.uri)}">${escapeXml(post.painting.uri)}</a></em></p>`
           : '',
       ]
         .filter(Boolean)
@@ -59,7 +64,7 @@ export async function buildRssXml(baseUrl) {
       <dc:creator>${escapeXml(post.author)}</dc:creator>
       <description>${escapeXml(post.excerpt)}</description>
       <content:encoded><![CDATA[${htmlBody}]]></content:encoded>
-${enclosure}
+${mediaXml}
 ${categories}
     </item>`;
     })
@@ -69,14 +74,15 @@ ${categories}
 <rss version="2.0"
      xmlns:atom="http://www.w3.org/2005/Atom"
      xmlns:dc="http://purl.org/dc/elements/1.1/"
-     xmlns:content="http://purl.org/rss/1.0/modules/content/">
+     xmlns:content="http://purl.org/rss/1.0/modules/content/"
+     xmlns:media="http://search.yahoo.com/mrss/">
   <channel>
     <title>Life Imitates Art — Kunstblog &amp; Linked Data</title>
     <link>${escapeXml(baseUrl)}</link>
-    <description>Schilderijbesprekingen, visuele beschrijvingen en Linked Data kunstverhalen door Julian Van Deynse.</description>
+    <description>Schilderijbesprekingen, poses en Linked Data kunstverhalen uit het virtueel en geprojecteerd museum van Julian Van Deynse.</description>
     <language>nl-be</language>
     <lastBuildDate>${lastBuildDate}</lastBuildDate>
-    <generator>Life Imitates Art (Node.js + Oxigraph RDF)</generator>
+    <generator>Life Imitates Art (Node.js + Comunica)</generator>
     <atom:link href="${escapeXml(baseUrl)}/rss.xml" rel="self" type="application/rss+xml" />
 ${itemsXml}
   </channel>
@@ -101,7 +107,6 @@ rssRouter.get('/rss.xml', serveRss);
 rssRouter.get('/feed.xml', serveRss);
 rssRouter.get('/feed', serveRss);
 
-// Human-friendly RSS Inspector page so users & evaluators can inspect the live RSS XML
 rssRouter.get('/rss', async (req, res, next) => {
   try {
     const baseUrl = getBaseUrl(req);
@@ -111,7 +116,7 @@ rssRouter.get('/rss', async (req, res, next) => {
       activeNav: 'rss',
       feedUrl: `${baseUrl}/rss.xml`,
       xml,
-      posts,
+      posts: posts.slice(0, 10),
     });
   } catch (err) {
     next(err);

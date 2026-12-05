@@ -5,11 +5,11 @@
     <a href="/blog">← Terug naar kunstblog</a>
   </div>
 
-  <span class="eyebrow">Publiceer naar Blog + RDF + RSS</span>
+  <span class="eyebrow">Publiceer naar Blog + Comunica RDF + RSS 2.0</span>
   <h1>Nieuwe schilderij-blogpost</h1>
   <p class="muted">
-    Zodra je publiceert wordt deze post opgeslagen, geïndexeerd als <span class="mono">lia:ArtBlogPost</span> in de RDF Triple Store,
-    en verschijnt ze onmiddellijk als nieuw <code>&lt;item&gt;</code> in <a href="/rss.xml">/rss.xml</a>.
+    Zodra je publiceert wordt deze post opgeslagen, geïndexeerd als <span class="mono">lia:ArtBlogPost</span> met link naar het Wikidata-schilderij,
+    en verschijnt ze onmiddellijk als nieuw <code>&lt;item&gt;</code> met Media RSS thumbnail in <a href="/rss.xml">/rss.xml</a>.
   </p>
 
   <% if (error) { %>
@@ -18,12 +18,12 @@
 
   <form method="POST" action="/blog/new" class="editorial-form">
     <div class="form-field">
-      <label for="paintingId">Koppel aan een schilderij uit de Linked Data collectie</label>
+      <label for="paintingId">Koppel aan een schilderij (Wikidata URI)</label>
       <select id="paintingId" name="paintingId">
         <option value="">— Geen specifiek schilderij —</option>
         <% paintings.forEach(p => { %>
           <option value="<%= p.id %>" <%= form.paintingId === p.id ? 'selected' : '' %>>
-            <%= p.title %> — <%= p.artist %> (<%= p.date %>)
+            <%= p.isCurated ? '★ ' : '' %><%= p.title %> — <%= p.artist %> (<%= p.year %>) [<%= p.id %>]
           </option>
         <% }) %>
       </select>
@@ -31,7 +31,7 @@
 
     <div class="form-field">
       <label for="title">Titel van de blogpost *</label>
-      <input id="title" name="title" type="text" required value="<%= form.title %>" placeholder="Bv. Licht en beweging in The Dance Class" />
+      <input id="title" name="title" type="text" required value="<%= form.title %>" placeholder="Bv. De Vrijheid leidt het volk — één arm omhoog" />
     </div>
 
     <div class="form-field">
@@ -41,12 +41,12 @@
 
     <div class="form-field">
       <label for="body">Bespreking &amp; visuele beschrijving *</label>
-      <textarea id="body" name="body" rows="8" required placeholder="Beschrijf het schilderij, de compositie, kleuren, poses en emotie..."><%= form.body %></textarea>
+      <textarea id="body" name="body" rows="8" required placeholder="Beschrijf het schilderij, de compositie, de houding van de figuren..."><%= form.body %></textarea>
     </div>
 
     <div class="form-field">
       <label for="tags">Tags / categorieën (komma-gescheiden, voor RSS &amp; Microformats2)</label>
-      <input id="tags" name="tags" type="text" value="<%= form.tags %>" placeholder="bv. impressionisme, blauw, dansen, crowd" />
+      <input id="tags" name="tags" type="text" value="<%= form.tags %>" placeholder="bv. delacroix, armen-omhoog, menigte, pose-dataset" />
     </div>
 
     <div class="action-row">

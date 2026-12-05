@@ -4,71 +4,154 @@
 @prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
 @prefix schema:  <https://schema.org/> .
 @prefix dcterms: <http://purl.org/dc/terms/> .
-@prefix foaf:    <http://xmlns.com/foaf/0.1/> .
 @prefix lia:     <http://lifeimitatesart.local/vocab#> .
 
 # ==============================================================================
-# Life Imitates Art — Custom RDF/RDFS Ontology
-# Extends Schema.org, Dublin Core, and FOAF for visual description search,
-# generative contour typography, and pose/crowd projection mapping.
+# Life Imitates Art — eigen vocabularium (RDF-datamodel)
+#
+# Klein vocabularium dat bestaande Linked Data (Wikidata) aanvult met:
+#   - welke pose(s) de figuren op een schilderij aannemen  (lia:hasPose)
+#   - hoeveel mensen erop staan                            (lia:groupSize)
+# Deze termen worden gebruikt door de zoekfunctie én door de projection mapping.
 # ==============================================================================
 
-lia:Ontology a owl:Ontology ;
-    rdfs:label "Life Imitates Art Vocabulary"@en ;
-    rdfs:label "Life Imitates Art Vocabularium"@nl ;
-    rdfs:comment "Linked Data vocabulary linking museum paintings to visual descriptions, dominant colors, human poses, and crowd density."@en .
+lia: a owl:Ontology ;
+    rdfs:label "Life Imitates Art vocabularium"@nl , "Life Imitates Art vocabulary"@en ;
+    dcterms:creator "Julian Van Deynse" ;
+    rdfs:comment "Vult Wikidata-schilderijen aan met poses en groepsgrootte voor een geprojecteerd museum."@nl .
 
-# Classes
+# ------------------------------------------------------------------------------
+# Klassen
+# ------------------------------------------------------------------------------
+
+lia:CuratedPainting a rdfs:Class ;
+    rdfs:subClassOf schema:Painting ;
+    rdfs:label "schilderij uit de pose-dataset"@nl , "curated pose painting"@en ;
+    rdfs:comment "Een schilderij (Wikidata-entiteit) dat met de hand is aangevuld met poses en groepsgrootte."@nl .
+
+lia:Pose a rdfs:Class ;
+    rdfs:label "pose"@nl , "pose"@en ;
+    rdfs:comment "Een lichaamshouding die zowel op een schilderij als via de webcam (MoveNet-keypoints) herkend kan worden."@nl .
+
+lia:GroupSize a rdfs:Class ;
+    rdfs:label "groepsgrootte"@nl , "group size"@en ;
+    rdfs:comment "Hoeveel (hoofd)figuren er op een schilderij staan, of hoeveel mensen de camera ziet."@nl .
+
 lia:ArtBlogPost a rdfs:Class ;
     rdfs:subClassOf schema:BlogPosting ;
-    rdfs:label "Art Blog Post"@en ;
-    rdfs:comment "A blog post discussing and visually describing a painting."@en .
+    rdfs:label "kunstblogpost"@nl , "art blog post"@en .
 
-# Properties
-lia:visualDescription a rdf:Property ;
-    rdfs:domain schema:Painting ;
-    rdfs:range xsd:string ;
-    rdfs:label "visual description"@en ;
-    rdfs:comment "Detailed visual description of what is depicted in the painting, used for progressive search and generative art."@en .
+# ------------------------------------------------------------------------------
+# Eigenschappen
+# ------------------------------------------------------------------------------
 
-lia:dominantColor a rdf:Property ;
+lia:hasPose a rdf:Property ;
     rdfs:domain schema:Painting ;
-    rdfs:range xsd:string ;
-    rdfs:label "dominant color family"@en ;
-    rdfs:comment "Human-readable dominant color category (e.g. blue, gold, red, green, dark, earth)."@en .
+    rdfs:range lia:Pose ;
+    rdfs:label "heeft pose"@nl , "has pose"@en .
 
-lia:colorHex a rdf:Property ;
+lia:groupSize a rdf:Property ;
     rdfs:domain schema:Painting ;
-    rdfs:range xsd:string ;
-    rdfs:label "dominant color hex"@en ;
-    rdfs:comment "Hexadecimal RGB value of the painting's dominant color."@en .
+    rdfs:range lia:GroupSize ;
+    rdfs:label "groepsgrootte"@nl , "group size"@en .
 
-lia:personCount a rdf:Property ;
+lia:poseNote a rdf:Property ;
     rdfs:domain schema:Painting ;
-    rdfs:range xsd:string ;
-    rdfs:label "person count category"@en ;
-    rdfs:comment "Estimated human presence in the painting: none, single, couple, small_group, or crowd."@en .
+    rdfs:range rdf:langString ;
+    rdfs:label "pose-beschrijving"@nl , "pose note"@en ;
+    rdfs:comment "Korte eigen beschrijving van de houding van de figuren op het schilderij."@nl .
 
-lia:poseTag a rdf:Property ;
+lia:titleNl a rdf:Property ;
+    rdfs:subPropertyOf rdfs:label ;
     rdfs:domain schema:Painting ;
-    rdfs:range xsd:string ;
-    rdfs:label "pose tag"@en ;
-    rdfs:comment "Recognized body pose or action depicted in the painting (e.g. standing, sitting, reclining, arms_raised, dancing, portrait)."@en .
+    rdfs:label "Nederlandse titel"@nl , "Dutch title"@en ;
+    rdfs:comment "Eigen Nederlandse titel, gebruikt wanneer het Nederlandse Wikidata-label ontbreekt of in een andere taal staat."@nl .
 
-lia:museumSource a rdf:Property ;
-    rdfs:domain schema:Painting ;
+lia:detectionRule a rdf:Property ;
+    rdfs:domain lia:Pose ;
     rdfs:range xsd:string ;
-    rdfs:label "museum source"@en ;
-    rdfs:comment "Name of the source museum API from which the artwork metadata was harvested."@en .
+    rdfs:label "detectieregel"@nl , "detection rule"@en ;
+    rdfs:comment "Hoe de pose herkend wordt op basis van MoveNet-keypoints."@nl .
 
-lia:searchText a rdf:Property ;
-    rdfs:domain schema:Painting ;
-    rdfs:range xsd:string ;
-    rdfs:label "normalized search corpus"@en ;
-    rdfs:comment "Combined multilingual (EN + NL) keywords and visual features for fast SPARQL full-text narrowing."@en .
+lia:minPersons a rdf:Property ;
+    rdfs:domain lia:GroupSize ;
+    rdfs:range xsd:integer ;
+    rdfs:label "minimum aantal personen"@nl .
+
+lia:maxPersons a rdf:Property ;
+    rdfs:domain lia:GroupSize ;
+    rdfs:range xsd:integer ;
+    rdfs:label "maximum aantal personen"@nl .
 
 lia:depictsPainting a rdf:Property ;
     rdfs:domain lia:ArtBlogPost ;
     rdfs:range schema:Painting ;
-    rdfs:label "depicts painting"@en ;
-    rdfs:comment "Links a blog post to the schema:Painting resource it analyzes."@en .
+    rdfs:label "bespreekt schilderij"@nl , "discusses painting"@en .
+
+# ------------------------------------------------------------------------------
+# Groepsgroottes
+# ------------------------------------------------------------------------------
+
+lia:Single a lia:GroupSize ;
+    rdfs:label "één persoon"@nl , "single person"@en ;
+    lia:minPersons 1 ; lia:maxPersons 1 .
+
+lia:Couple a lia:GroupSize ;
+    rdfs:label "koppel (2 personen)"@nl , "couple"@en ;
+    lia:minPersons 2 ; lia:maxPersons 2 .
+
+lia:SmallGroup a lia:GroupSize ;
+    rdfs:label "kleine groep (3 tot 5)"@nl , "small group"@en ;
+    lia:minPersons 3 ; lia:maxPersons 5 .
+
+lia:Crowd a lia:GroupSize ;
+    rdfs:label "menigte (6 of meer)"@nl , "crowd"@en ;
+    lia:minPersons 6 .
+
+# ------------------------------------------------------------------------------
+# Poses (met detectieregel voor de webcam)
+# ------------------------------------------------------------------------------
+
+lia:ArmsRaised a lia:Pose ;
+    rdfs:label "arm(en) omhoog"@nl , "arm(s) raised"@en ;
+    lia:detectionRule "Minstens één pols hoger dan de schouder aan dezelfde kant." .
+
+lia:HandsOnFace a lia:Pose ;
+    rdfs:label "handen tegen het gezicht"@nl , "hands on face"@en ;
+    lia:detectionRule "Beide polsen boven de schouders en dicht bij de neus of oren (binnen één schouderbreedte)." .
+
+lia:ArmsOutstretched a lia:Pose ;
+    rdfs:label "armen gespreid"@nl , "arms outstretched"@en ;
+    lia:detectionRule "Polsen ongeveer op schouderhoogte en horizontaal meer dan twee schouderbreedtes uit elkaar." .
+
+lia:HandsTogether a lia:Pose ;
+    rdfs:label "handen samen"@nl , "hands together"@en ;
+    lia:detectionRule "Beide polsen onder de schouders en dichter dan een halve schouderbreedte bij elkaar." .
+
+lia:Standing a lia:Pose ;
+    rdfs:label "staan"@nl , "standing"@en ;
+    lia:detectionRule "Romp verticaal; heupen boven knieën boven enkels; benen gestrekt." .
+
+lia:Sitting a lia:Pose ;
+    rdfs:label "zitten"@nl , "sitting"@en ;
+    lia:detectionRule "Knieën ongeveer op heuphoogte (bovenbeen bijna horizontaal), romp rechtop." .
+
+lia:Reclining a lia:Pose ;
+    rdfs:label "liggen"@nl , "reclining"@en ;
+    lia:detectionRule "De lijn schouders-heupen is eerder horizontaal dan verticaal." .
+
+lia:Kneeling a lia:Pose ;
+    rdfs:label "knielen"@nl , "kneeling"@en ;
+    lia:detectionRule "Knieën ongeveer op enkelhoogte, heupen recht boven de knieën." .
+
+lia:Bending a lia:Pose ;
+    rdfs:label "voorover buigen"@nl , "bending forward"@en ;
+    lia:detectionRule "Romp meer dan 45 graden voorover gekanteld; hoofd ongeveer op heuphoogte of lager." .
+
+lia:BackTurned a lia:Pose ;
+    rdfs:label "rug naar de kijker"@nl , "back turned"@en ;
+    lia:detectionRule "Schouders en heupen zichtbaar, maar neus en ogen niet gedetecteerd (lage confidence)." .
+
+lia:CloseUp a lia:Pose ;
+    rdfs:label "close-up / portret"@nl , "close-up portrait"@en ;
+    lia:detectionRule "Schouderbreedte groter dan ongeveer 35% van de beeldbreedte (persoon dicht bij de camera)." .

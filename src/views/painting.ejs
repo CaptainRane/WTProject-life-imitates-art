@@ -6,7 +6,7 @@ const extraHead = `<script type="application/ld+json">${JSON.stringify(painting.
 <section class="container section-block">
   <div class="breadcrumb">
     <a href="/">← Terug naar collectie</a>
-    <span class="mono muted"><%= painting.uri %></span>
+    <a href="<%= painting.uri %>" target="_blank" rel="noopener" class="mono muted"><%= painting.uri %> ↗</a>
   </div>
 
   <div class="painting-detail-grid">
@@ -14,70 +14,74 @@ const extraHead = `<script type="application/ld+json">${JSON.stringify(painting.
       <figure class="museum-frame">
         <img src="<%= painting.image %>" alt="<%= painting.title %>" />
         <figcaption>
-          <span><%= painting.museumSource %></span>
-          <a href="<%= painting.museumUrl %>" target="_blank" rel="noopener">Originele museumfiche ↗</a>
+          <span><%= painting.collection %></span>
+          <a href="<%= painting.uri %>" target="_blank" rel="noopener">Wikidata <%= painting.id %> ↗</a>
         </figcaption>
       </figure>
     </div>
 
     <div class="painting-info-col">
-      <span class="eyebrow">schema:Painting · Linked Data Resource</span>
+      <span class="eyebrow">
+        Wikidata <%= painting.id %><% if (painting.isCurated) { %> · In eigen pose-dataset<% } %>
+      </span>
       <h1><%= painting.title %></h1>
       <p class="detail-artist">
-        <strong><%= painting.artist %></strong> · <%= painting.date %>
-        <% if (painting.origin) { %> · <%= painting.origin %><% } %>
+        <strong><%= painting.artist %></strong> · <%= painting.year %>
       </p>
 
-      <div class="meta-pills">
-        <span class="pill">
-          <span class="swatch" style="background:<%= painting.colorHex %>"></span>
-          Kleur: <strong><%= painting.dominantColor %></strong> (<%= painting.colorHex %>)
-        </span>
-        <span class="pill">Personen: <strong><%= painting.personCount %></strong></span>
-        <% painting.poses.forEach(pose => { %>
-          <span class="pill pill-accent">Pose: <strong><%= pose %></strong></span>
-        <% }) %>
-      </div>
+      <% if (painting.isCurated) { %>
+        <div class="info-card pose-callout">
+          <h3>Eigen aanvulling (<span class="mono">data/pose-dataset.ttl</span>)</h3>
+          <p><%= painting.poseNote %></p>
+          <div class="meta-pills">
+            <% if (painting.groupSize) { %>
+              <span class="pill">Groepsgrootte: <strong><%= painting.groupSize.labelNl %></strong></span>
+            <% } %>
+            <% painting.poses.forEach(po => { %>
+              <span class="pill pill-accent">Pose: <strong><%= po.labelNl %></strong></span>
+            <% }) %>
+          </div>
+          <% if (painting.poses.some(po => po.detectionRule)) { %>
+            <ul class="rule-list">
+              <% painting.poses.filter(po => po.detectionRule).forEach(po => { %>
+                <li><strong><%= po.labelNl %>:</strong> <span class="muted"><%= po.detectionRule %></span></li>
+              <% }) %>
+            </ul>
+          <% } %>
+        </div>
+      <% } %>
 
-      <div class="info-card">
-        <h3>Visuele beschrijving (<span class="mono">lia:visualDescription</span>)</h3>
-        <p><%= painting.visualDescription %></p>
-        <% if (painting.description && painting.description !== painting.visualDescription) { %>
-          <h4 class="sub-label">Museumcontext</h4>
-          <p class="muted"><%= painting.description %></p>
-        <% } %>
-      </div>
+      <% if (painting.description) { %>
+        <div class="info-card">
+          <h3>Wikidata-omschrijving</h3>
+          <p><%= painting.description %></p>
+        </div>
+      <% } %>
 
       <dl class="spec-list">
-        <div><dt>Medium</dt><dd><%= painting.medium %></dd></div>
-        <div><dt>Stijl / Afdeling</dt><dd><%= painting.style %></dd></div>
-        <div><dt>Museum API</dt><dd><a href="<%= painting.apiUri %>" target="_blank" rel="noopener" class="mono"><%= painting.apiUri %></a></dd></div>
+        <div><dt>Wikidata URI</dt><dd><a href="<%= painting.uri %>" target="_blank" rel="noopener" class="mono"><%= painting.uri %></a></dd></div>
+        <div><dt>Collectie</dt><dd><%= painting.collections.map(c => c.name).join(', ') || 'Onbekend' %></dd></div>
+        <% if (painting.movements.length) { %>
+          <div><dt>Stroming</dt><dd><%= painting.movements.map(m => m.name).join(', ') %></dd></div>
+        <% } %>
       </dl>
 
-      <% if (painting.keywords.length) { %>
-        <div class="keyword-row">
-          <% painting.keywords.forEach(kw => { %>
-            <a href="/?q=<%= encodeURIComponent(kw) %>" class="tag">#<%= kw %></a>
-          <% }) %>
+      <% if (painting.depicts.length) { %>
+        <div class="info-card">
+          <h3>Wat is er te zien? (<span class="mono">wdt:P180</span> — <%= painting.depicts.length %> onderwerpen)</h3>
+          <div class="keyword-row">
+            <% painting.depicts.forEach(d => { %>
+              <a href="/?q=<%= encodeURIComponent(d.label) %>" class="tag" title="<%= d.uri %>"><%= d.label %></a>
+            <% }) %>
+          </div>
         </div>
       <% } %>
 
       <div class="action-row">
         <a href="/blog/new?painting=<%= painting.id %>" class="btn btn-primary">Schrijf blogpost over dit werk</a>
-        <a href="/paintings/<%= painting.id %>.ttl" class="btn btn-outline">Download RDF (.ttl)</a>
+        <a href="/paintings/<%= painting.id %>.ttl" class="btn btn-outline">RDF (.ttl)</a>
         <a href="/paintings/<%= painting.id %>.jsonld" class="btn btn-outline">JSON-LD</a>
       </div>
-
-      <% if (painting.sameAs.length) { %>
-        <div class="info-card">
-          <h3>Externe Linked Data links (<span class="mono">owl:sameAs</span>)</h3>
-          <ul class="uri-list">
-            <% painting.sameAs.forEach(uri => { %>
-              <li><a href="<%= uri %>" target="_blank" rel="noopener" class="mono"><%= uri %> ↗</a></li>
-            <% }) %>
-          </ul>
-        </div>
-      <% } %>
     </div>
   </div>
 </section>
@@ -98,12 +102,15 @@ const extraHead = `<script type="application/ld+json">${JSON.stringify(painting.
   </section>
 <% } %>
 
-<!-- RDF Triples & Turtle Inspector -->
+<!-- Combined RDF Triples (Wikidata + pose-dataset.ttl) -->
 <section class="container section-block">
   <div class="section-header">
     <div>
-      <h2>RDF Knowledge Graph Triples</h2>
-      <p class="muted">Live opgevraagd uit de Oxigraph RDF Triple Store voor <span class="mono">&lt;<%= painting.uri %>&gt;</span></p>
+      <h2>Samengevoegde RDF Triples (<%= painting.triples.length %>)</h2>
+      <p class="muted">
+        Gecombineerd via Comunica uit <strong>Wikidata</strong> en <strong>pose-dataset.ttl</strong> voor
+        <span class="mono">&lt;<%= painting.uri %>&gt;</span>.
+      </p>
     </div>
   </div>
 
@@ -111,6 +118,7 @@ const extraHead = `<script type="application/ld+json">${JSON.stringify(painting.
     <table class="rdf-table">
       <thead>
         <tr>
+          <th>Bron</th>
           <th>Predicate</th>
           <th>Object</th>
         </tr>
@@ -118,12 +126,13 @@ const extraHead = `<script type="application/ld+json">${JSON.stringify(painting.
       <tbody>
         <% painting.triples.forEach(t => { %>
           <tr>
-            <td class="mono pred-col"><%= t.predicate.replace('https://schema.org/', 'schema:').replace('http://lifeimitatesart.local/vocab#', 'lia:').replace('http://www.w3.org/1999/02/22-rdf-syntax-ns#', 'rdf:').replace('http://xmlns.com/foaf/0.1/', 'foaf:').replace('http://purl.org/dc/terms/', 'dcterms:').replace('http://www.w3.org/2002/07/owl#', 'owl:') %></td>
+            <td><span class="tag <%= t.source === 'pose-dataset.ttl' ? 'tag-soft' : '' %>"><%= t.source %></span></td>
+            <td class="mono pred-col"><%= t.predicate.replace('https://schema.org/', 'schema:').replace('http://lifeimitatesart.local/vocab#', 'lia:').replace('http://www.w3.org/1999/02/22-rdf-syntax-ns#', 'rdf:').replace('http://www.w3.org/2000/01/rdf-schema#', 'rdfs:').replace('http://www.wikidata.org/prop/direct/', 'wdt:') %></td>
             <td class="obj-col">
               <% if (t.objectType === 'uri' && t.object.startsWith('http')) { %>
-                <a href="<%= t.object %>" target="_blank" rel="noopener" class="mono"><%= t.object %></a>
+                <a href="<%= t.object %>" target="_blank" rel="noopener" class="mono"><%= t.object.replace('http://www.wikidata.org/entity/', 'wd:').replace('http://lifeimitatesart.local/vocab#', 'lia:') %></a>
               <% } else { %>
-                <%= t.object %>
+                <%= t.object %><% if (t.lang) { %> <span class="mono muted">@<%= t.lang %></span><% } %>
               <% } %>
             </td>
           </tr>

@@ -3,18 +3,19 @@
 <section class="container section-block">
   <div class="section-header">
     <div>
-      <span class="eyebrow">W3C SPARQL 1.1 Protocol · Oxigraph RDF Store</span>
-      <h1>SPARQL Explorer</h1>
+      <span class="eyebrow">Comunica (@comunica/query-sparql) · Gefedereerde SPARQL 1.1</span>
+      <h1>Comunica SPARQL Explorer</h1>
       <p class="lead">
-        Bevraag de <strong><%= stats.totalTriples.toLocaleString('nl-BE') %> RDF triples</strong>
-        (<%= stats.totalPaintings %> schilderijen, <%= stats.totalArtists %> kunstenaars, <%= stats.totalPosts %> blogposts)
-        rechtstreeks met eigen SPARQL-queries. Standaard prefixes (<span class="mono">schema:</span>, <span class="mono">lia:</span>,
-        <span class="mono">foaf:</span>, <span class="mono">owl:</span>, <span class="mono">dcterms:</span>) worden automatisch toegevoegd.
+        Geen eigen triple store: <strong>Comunica</strong> bevraagt meerdere RDF-bronnen tegelijk —
+        de <strong><%= stats.totalPaintings %> Wikidata-schilderijen</strong> én onze eigen
+        <strong><a href="/data/pose-dataset.ttl">pose-dataset.ttl</a> (<%= stats.curatedPaintings %> werken)</strong>,
+        of zelfs <strong>live</strong> externe endpoints (Wikidata &amp; Design Museum Gent).
       </p>
     </div>
     <div class="section-actions">
-      <a href="/data/paintings.ttl" class="btn btn-outline">paintings.ttl</a>
+      <a href="/data/pose-dataset.ttl" class="btn btn-outline">pose-dataset.ttl</a>
       <a href="/data/ontology.ttl" class="btn btn-outline">ontology.ttl</a>
+      <a href="/data/wikidata-paintings.ttl" class="btn btn-outline">wikidata-paintings.ttl</a>
     </div>
   </div>
 
@@ -26,6 +27,7 @@
           type="button"
           class="preset-btn <%= idx === 0 ? 'active' : '' %>"
           data-query="<%= preset.query %>"
+          data-mode="<%= preset.mode || 'local' %>"
         >
           <strong><%= preset.title %></strong>
           <span><%= preset.description %></span>
@@ -36,13 +38,20 @@
     <div class="sparql-workspace">
       <div class="editor-box">
         <div class="editor-toolbar">
-          <span class="mono">POST /sparql</span>
+          <div class="toolbar-source">
+            <label for="sparql-mode" class="mono">Bronnen:</label>
+            <select id="sparql-mode" class="mode-select">
+              <option value="local" selected>Lokaal gefedereerd (Wikidata snapshot + pose-dataset.ttl + ontology.ttl)</option>
+              <option value="wikidata">LIVE federatie (https://query.wikidata.org/sparql + pose-dataset.ttl)</option>
+              <option value="dmg">LIVE Design Museum Gent (https://stad.gent/sparql)</option>
+            </select>
+          </div>
           <div class="toolbar-actions">
-            <button type="button" id="run-sparql" class="btn btn-primary">Voer query uit (Ctrl+Enter)</button>
+            <button type="button" id="run-sparql" class="btn btn-primary">Voer uit (Ctrl+Enter)</button>
             <button type="button" id="copy-json" class="btn btn-ghost">Kopieer JSON</button>
           </div>
         </div>
-        <textarea id="sparql-input" rows="12" spellcheck="false"><%= presets[0].query %></textarea>
+        <textarea id="sparql-input" rows="13" spellcheck="false"><%= presets[0].query %></textarea>
       </div>
 
       <div id="sparql-status" class="sparql-status muted">Klaar om uit te voeren…</div>
