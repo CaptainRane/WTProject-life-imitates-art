@@ -38,7 +38,7 @@ flowchart LR
     WEB --> AP["W3C ActivityPub<br/>(WebFinger, HTTP Signatures, Inbox/Outbox)"]
     C --> PM["Projection Mapping Studio<br/>(TensorFlow.js MoveNet MultiPose)"]
     PM --> STAGE["Projector Stage (/projection/stage)<br/>Corner-pin matrix3d + p5.js"]
-    PM --> KIOSK["TV-Gang Kiosk (/kiosk)<br/>Auto-start webcam + Privacy PiP"]
+    PM --> KIOSK["TV-Gang Kiosk (/kiosk)<br/>Live webcam + schilderij bij je pose"]
     KIOSK -->|"Alleen emoji-PNG (anoniem)"| AP
 ```
 
@@ -53,7 +53,7 @@ Dit is de herwerkte versie na de feedback van de docent:
 | Zelf Linked Data hosten is complex, gebruik bestaande data | Geen eigen SPARQL-server meer. De schilderijen komen uit Wikidata via Comunica. De SPARQL Explorer bevraagt ook Design Museum Gent. |
 | Een eigen selectie van een tiental schilderijen met zoektermen volstaat | Eigen dataset van 15 schilderijen met pose en aantal personen, gekoppeld aan Wikidata. |
 | Kies tussen projection mapping en generative art | Projection mapping is het hoofdonderdeel (Expert), generative art ondersteunt het (Skilled). |
-| Een p5-laag over het schilderij is leuk: pixel distortion of een emoji-raster | Beide effecten zitten in de projectie, de kiosk en `/art`. |
+| Een p5-laag over het schilderij is leuk: pixel distortion of een emoji-raster | Beide effecten zitten in de projectie en in `/art`. |
 | SOLID mag weg | SOLID is geschrapt. |
 
 ### 1. Linked Data & SPARQL — *Skilled*
@@ -74,12 +74,12 @@ Dit is de herwerkte versie na de feedback van de docent:
 - **Vloeiende anatomische skelet-overlay** ([public/js/skeleton-renderer.js](public/js/skeleton-renderer.js)): EMA keypoint smoothing tegen trillingen, aspect-ratio-behoud, hoofd-halo, rompvulling en museum-zoekkaders.
 - **Live Comunica pose-matching**: `GET /api/poses/match` koppelt poses + groepsgrootte aan `pose-dataset.ttl` met een score tussen `0` en `1` (inclusief 9 één-klik simulatie-presets om ook zonder webcam of groep te testen).
 - **Corner-pin kalibratie voor meerdere kaders op één projector** (`/projection/stage`): puur zwart (`#000`) fullscreen venster met exacte 2D projectieve homografie (`matrix3d(...)` in [public/js/homography.js](public/js/homography.js)), standaard 2 kaders (uitbreidbaar tot 6), versleepbare hoekpunten (`C`), pixel-fijnstelling met pijltjestoetsen, realtime sync via `BroadcastChannel` en persistente opslag in `data/calibration.json` (`GET/PUT /api/calibration`).
-- **Continue TV-Gang Kiosk-modus** (`/kiosk`): speciaal voor een TV in de gang met continue webcam — auto-start, auto-reconnect bij USB-onderbreking, camera-selectie, idle gallery-loop en standaard privacy-skelet PiP (geen rauwe gezichten).
+- **TV-Gang** (`/kiosk`): links het live webcambeeld met je skelet en de herkende pose, rechts het schilderij dat daar het best bij past. Het schilderij wisselt zodra je een pose ongeveer een halve seconde aanhoudt, en er verschijnt altijd een beste poging. De webcam start vanzelf en verbindt opnieuw na een onderbreking. Is de gang leeg, dan wisselen de schilderijen vanzelf. Toetsen: `P` (camera of enkel skelet) en `F` (volledig scherm).
 
 ### 4. Interactive Generative Art (p5.js) — *Skilled*
 - **Kleur-gematched emoji-raster** ([public/js/emoji-palette.js](public/js/emoji-palette.js) + [public/js/p5-art-engine.js](public/js/p5-art-engine.js)): 76 emoji in een vooraf berekende opzoektabel van 16×16×16 kleuren, zodat elke cel meteen de best passende emoji vindt.
 - **Pose-gestuurde scherpte**: de overeenkomstscore (`0 → 1`) verkleint de celgrootte van 40 px naar 10 px en laat boven 80% vloeiend het scherpe schilderij verschijnen.
-- **Pixel distortion**: real-time vloeistof-/golfvervorming met subtiele RGB-split die reageert op de muis (`/art`) of de live lichaamspositie voor de webcam (`/projection/stage` en `/kiosk`).
+- **Pixel distortion**: real-time vloeistof-/golfvervorming met subtiele RGB-split die reageert op de muis (`/art`) of de live lichaamspositie voor de webcam (`/projection/stage`).
 - **Werkt op alle 152 schilderijen + PNG-export**: open `/art` (of klik *Open in p5.js Art Studio* op eender welke schilderijpagina) en download het resultaat als PNG.
 
 ### 5. Webmention — *Skilled*
@@ -91,7 +91,7 @@ Dit is de herwerkte versie na de feedback van de docent:
 ### 6. ActivityPub — *Skilled*
 - **WebFinger & Actor JSON-LD**: `GET /.well-known/webfinger?resource=acct:museum@<host>` en `GET /ap/actor` met automatisch gegenereerd RSA-2048 sleutelpaar (`data/ap-keys.json`, uitgesloten van git).
 - **Inbox, Outbox & RSA-SHA256 HTTP Signatures**: `Follow` → ondertekende `Accept`, en verder `Undo`, `Create Note`, `Delete`, `Like` en `Announce` ([src/activitypub/crypto.js](src/activitypub/crypto.js)). Berichten zonder geldige handtekening krijgen `401`.
-- **Automatische publicatie & anonieme emoji-shares**: nieuwe blogposts én geslaagde poses vanuit `/art` of `/kiosk` (`POST /api/ap/share-emoji`, enkel als je in die browser bent ingelogd; de browser stuurt altijd het p5-canvas en nooit het camerabeeld) worden ondertekend uitgestuurd naar alle volgers.
+- **Automatische publicatie & anonieme emoji-shares**: nieuwe blogposts én geslaagde poses vanuit `/art` of `/kiosk` (`POST /api/ap/share-emoji`, enkel als je in die browser bent ingelogd; de browser maakt daarvoor een emoji-versie van het schilderij en stuurt nooit het camerabeeld) worden ondertekend uitgestuurd naar alle volgers.
 - **Test met 2 accounts & anonieme reacties** (`/fediverse`): twee testaccounts op deze server zelf (`/ap/peers/alice` en `/ap/peers/bob`, elk met een eigen sleutelpaar en inbox) doorlopen `Follow → Accept → Create Note` met echte handtekeningen. Reacties verschijnen als `Anonieme bezoeker #...`.
 - **Zelf testen met Mastodon**: zoek op Mastodon naar `@museum@<je-domein>`, volg het museum en reageer op een bericht. Dat kan enkel als de site op een publiek https-adres staat.
 
@@ -183,7 +183,7 @@ Deze repository bevat een kant-en-klare [render.yaml](render.yaml) Blueprint:
 ## Privacy
 
 - Webcambeelden worden **uitsluitend lokaal in de browser** verwerkt door TensorFlow.js (MoveNet); er wordt nooit video naar de server verstuurd.
-- Op `/kiosk` toont de hoek-preview standaard een geanonimiseerd privacy-skelet in plaats van rauw camerabeeld.
+- Op `/kiosk` is het camerabeeld zichtbaar op het scherm zelf, maar het wordt niet opgeslagen. Met de toets `P` of via `/kiosk?view=skeleton` toon je enkel het skelet. Enkel de namen van de poses en het aantal personen gaan naar de server.
 - Bij delen op de Fediverse wordt uitsluitend de **p5.js emoji-PNG** verzonden en nooit het camerabeeld. Delen kan enkel als je bent ingelogd.
 - Inkomende ActivityPub-reacties worden getoond met een pseudoniem (`Anonieme bezoeker #...`). Dat nummer hangt af van een geheime sleutel, dus je kunt niet uitrekenen wie erachter zit. Wie het museum volgt, ziet enkel de beheerder. Privéberichten worden niet bewaard.
 

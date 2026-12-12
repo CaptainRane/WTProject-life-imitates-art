@@ -1171,11 +1171,6 @@ h3 { font-size: 1.25rem; margin-bottom: 0.35rem; }
   max-width: 100%;
 }
 
-.roadmap-card.status-dropped {
-  border-top: 4px solid #b5aea2;
-  opacity: 0.72;
-}
-
 .status-badge.dropped {
   background: #ece7de;
   color: #6b655c;

@@ -368,7 +368,7 @@ pagesRouter.get('/art', (req, res) => {
   });
 });
 
-// Roadmap & 6 Topics Tracker (revised after lecturer feedback; SOLID removed)
+// Roadmap & 6 Topics Tracker (revised after lecturer feedback)
 pagesRouter.get('/roadmap', (_req, res) => {
   const stats = knowledgeGraph.getStats();
   res.render('roadmap', {

@@ -4,7 +4,7 @@
  * Powers Interactive Generative Art across:
  *   - /art (website studio for all 152 paintings + PNG export)
  *   - /projection/stage (corner-pinned projector frames)
- *   - /kiosk (continuous hallway TV + webcam installation)
+ *   - /kiosk (only for the emoji version that is shared on the Fediverse)
  *
  * Modes:
  *   - 'emoji'      : Color-matched emoji mosaic; cell size shrinks with similarity (0..1)
