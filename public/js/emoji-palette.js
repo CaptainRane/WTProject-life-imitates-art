@@ -6,7 +6,7 @@ export const EMOJI_PALETTE = [
   { emoji: '🕶️', r: 38, g: 36, b: 40 },
   { emoji: '🎩', r: 48, g: 44, b: 48 },
 
-  // Dark browns & umbers (classical oil paintings!)
+  // Dark browns & umbers
   { emoji: '🤎', r: 96, g: 58, b: 36 },
   { emoji: '🪵', r: 122, g: 76, b: 45 },
   { emoji: '🌰', r: 108, g: 56, b: 34 },
@@ -96,7 +96,7 @@ export const EMOJI_PALETTE = [
   { emoji: '⬜', r: 248, g: 248, b: 246 },
 ];
 
-export function perceptualColorDistSq(r1, g1, b1, r2, g2, b2) {
+function colorDistance(r1, g1, b1, r2, g2, b2) {
   const rMean = (r1 + r2) * 0.5;
   const dr = r1 - r2;
   const dg = g1 - g2;
@@ -114,7 +114,7 @@ for (let ri = 0; ri < 16; ri++) {
       let best = EMOJI_PALETTE[0].emoji;
       let bestDist = Infinity;
       for (const entry of EMOJI_PALETTE) {
-        const d = perceptualColorDistSq(r, g, b, entry.r, entry.g, entry.b);
+        const d = colorDistance(r, g, b, entry.r, entry.g, entry.b);
         if (d < bestDist) {
           bestDist = d;
           best = entry.emoji;
@@ -134,7 +134,6 @@ export function rgbToEmoji(r, g, b) {
 
 export function scoreToCellSize(similarity, minCell = 10, maxCell = 40) {
   const s = Math.min(1, Math.max(0, Number(similarity) || 0));
-  // Smooth ease-out curve so cell size shrinks steadily as user gets closer to the pose
   const eased = Math.pow(s, 0.85);
   return Math.round(maxCell - eased * (maxCell - minCell));
 }

@@ -1,6 +1,4 @@
-/**
- * Life Imitates Art — p5.js Generative Art Studio Controller (/art)
- */
+// Art Studio (/art)
 
 import { createPaintingArtSketch } from './p5-art-engine.js';
 import { scoreToCellSize } from './emoji-palette.js';

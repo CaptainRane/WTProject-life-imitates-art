@@ -18,7 +18,7 @@
     </div>
   </div>
 
-  <!-- Actor Identity Strip -->
+  <!-- Account van het museum -->
   <div class="feed-url-bar">
     <span class="muted">Fediverse Handle:</span>
     <code id="ap-handle"><%= handle %></code>
@@ -28,7 +28,7 @@
     <span class="tag">Inbox: <strong><%= inbox.length %></strong></span>
   </div>
 
-  <!-- Interactive 2-Account End-to-End Federation Test (Doel 5) -->
+  <!-- Test met 2 accounts -->
   <div class="info-card" style="margin-bottom:1.6rem;">
     <div class="section-header" style="margin-bottom:0.75rem;">
       <div>
@@ -63,9 +63,8 @@
     </form>
   </div>
 
-  <!-- Main Two-Column Fediverse View -->
   <div class="rss-grid">
-    <!-- Left: Anonymous Inbox Replies + Outbox (with Emoji Shares!) -->
+    <!-- Inbox en outbox -->
     <div style="display:grid; gap:1.5rem;">
       <div>
         <h2>Anonieme Inbox-reacties (<%= inbox.length %>)</h2>
@@ -127,7 +126,7 @@
       </div>
     </div>
 
-    <!-- Right: Followers, Peer Inboxes (verifying RSA Signatures!) & Delivery Log -->
+    <!-- Volgers en verzendlog -->
     <div style="display:grid; gap:1.5rem;">
       <div>
         <h2>Volgers (<%= followers.length %>)</h2>

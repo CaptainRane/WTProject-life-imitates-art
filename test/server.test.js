@@ -1,7 +1,4 @@
-/**
- * Starts the real server on a free port with an empty temporary folder for its data,
- * so these tests never change your own posts.
- */
+// Tests op de echte server, met een lege tijdelijke map
 
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -191,7 +188,6 @@ test('RSS: complete items, at most 10, newest first', async () => {
 });
 
 test('Webmention: publishing sends one, receiving verifies and shows it', async (t) => {
-  // A second website: receives our Webmention and sends one back
   const received = [];
   let gone = false;
   let target = '';
@@ -271,7 +267,6 @@ test('ActivityPub: two accounts follow and react, anonymously on the page', asyn
   assert.match(page, /Anonieme bezoeker #\d+/);
   assert.match(page, /Groetjes van account een/);
 
-  // Visitors may not see which account belongs to a pseudonym, the owner may
   const dashboard = async (headers) => (await fetch(`${base}/fediverse`, { headers })).text();
   assert.doesNotMatch(await dashboard({}), /@(alice|bob)@|peers\/(alice|bob)\/inbox<\/div>/);
   assert.match(await dashboard({ cookie }), /@alice@/);

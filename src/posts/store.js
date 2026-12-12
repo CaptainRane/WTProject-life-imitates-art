@@ -1,8 +1,4 @@
-/**
- * Life Imitates Art — Blog Post Store
- * Persists art blog posts in data/posts.json and keeps the Comunica RDF postsStore
- * in sync so every new post appears immediately in SPARQL queries AND /rss.xml.
- */
+// Blogposts: opslag
 
 import { knowledgeGraph } from '../rdf/store.js';
 import { readState, writeState } from '../utils/helpers.js';
@@ -108,7 +104,6 @@ export async function createPost({
   posts.unshift(newPost);
   await writeRawPosts(posts);
 
-  // Index immediately into Comunica's postsStore
   knowledgeGraph.addBlogPostTriples(newPost);
 
   return enrichPost(newPost);

@@ -61,7 +61,7 @@ const extraHead = `<script type="application/ld+json">${jsonForScript(jsonLd, 2)
     </div>
   <% } %>
 
-  <!-- Semantic Microformats2 h-entry (Doel 1) -->
+  <!-- Blogpost (h-entry) -->
   <article class="post-article h-entry">
     <header class="post-header">
       <div class="blog-meta">
@@ -116,7 +116,7 @@ const extraHead = `<script type="application/ld+json">${jsonForScript(jsonLd, 2)
     </div>
   </article>
 
-  <!-- Live Webmentions Section (Doel 2, 3 & 4: onderscheid Likes/Reposts vs Reacties vs Vermeldingen) -->
+  <!-- Webmentions -->
   <section class="wm-section" id="webmentions">
     <div class="wm-header">
       <div>
@@ -133,7 +133,7 @@ const extraHead = `<script type="application/ld+json">${jsonForScript(jsonLd, 2)
       </div>
     </div>
 
-    <!-- 1. Likes & Reposts (compact facepile) -->
+    <!-- Likes en reposts -->
     <% if (webmentions.likes.length || webmentions.reposts.length) { %>
       <div class="wm-group">
         <h3>Likes &amp; Reposts</h3>
@@ -154,7 +154,7 @@ const extraHead = `<script type="application/ld+json">${jsonForScript(jsonLd, 2)
       </div>
     <% } %>
 
-    <!-- 2. Tekstuele reacties (Replies) -->
+    <!-- Reacties -->
     <div class="wm-group">
       <h3>Tekstuele reacties (<%= webmentions.replies.length %>)</h3>
       <% if (webmentions.replies.length) { %>
@@ -189,7 +189,7 @@ const extraHead = `<script type="application/ld+json">${jsonForScript(jsonLd, 2)
       <% } %>
     </div>
 
-    <!-- 3. Vermeldingen (Mentions) -->
+    <!-- Vermeldingen -->
     <% if (webmentions.mentions.length) { %>
       <div class="wm-group">
         <h3>Vermeldingen (<%= webmentions.mentions.length %>)</h3>
@@ -211,7 +211,7 @@ const extraHead = `<script type="application/ld+json">${jsonForScript(jsonLd, 2)
       </div>
     <% } %>
 
-    <!-- Submit a Webmention Form + Live Local Demo Triggers -->
+    <!-- Webmention insturen -->
     <div class="wm-submit-box">
       <h3>Stuur een Webmention naar deze blogpost</h3>
       <p class="muted" style="margin-top:0; font-size:0.85rem;">
@@ -237,7 +237,7 @@ const extraHead = `<script type="application/ld+json">${jsonForScript(jsonLd, 2)
     </div>
   </section>
 
-  <!-- Anonymous Fediverse Replies (ActivityPub Inbox) -->
+  <!-- Reacties van de Fediverse -->
   <% if (typeof apReplies !== 'undefined' && apReplies.length) { %>
     <section class="wm-section" id="fediverse-replies">
       <div class="wm-header">

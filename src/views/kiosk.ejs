@@ -14,7 +14,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@2.1.3/dist/pose-detection.min.js"></script>
 </head>
 <body class="kiosk-body">
-  <!-- Auto-hiding control bar (move the mouse to reveal) -->
+  <!-- Menu -->
   <div id="kiosk-toolbar">
     <div class="kiosk-brand">
       <strong>Life Imitates Art</strong>
@@ -32,7 +32,7 @@
   </div>
 
   <main id="kiosk-root">
-    <!-- Left: live webcam with the recognised pose -->
+    <!-- Webcam -->
     <section class="kiosk-panel" aria-label="Live webcam">
       <div class="kiosk-picture">
         <div id="kiosk-camera">
@@ -55,7 +55,7 @@
       </div>
     </section>
 
-    <!-- Right: the painting that matches the pose -->
+    <!-- Schilderij -->
     <section class="kiosk-panel" aria-label="Schilderij">
       <div class="kiosk-picture">
         <img id="kiosk-painting" alt="" />

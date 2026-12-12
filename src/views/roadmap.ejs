@@ -51,9 +51,9 @@
       </div>
       <h2>3. Interactive Projection Mapping</h2>
       <p>
-        Het hart van het project: webcam + TensorFlow.js (MoveNet MultiPose) herkent 12 poses en telt tot 6 personen,
-        matcht via <code>/api/poses/match</code> (Comunica) met <code>pose-dataset.ttl</code>, en projecteert
-        met één projector en persistente corner-pin kalibratie + skelet-overlay in meerdere kaders.
+        De webcam herkent met TensorFlow.js (MoveNet MultiPose) 12 poses en telt tot 6 personen. Het best passende
+        schilderij komt via <code>/api/poses/match</code> uit <code>pose-dataset.ttl</code> en verschijnt met een projector
+        in meerdere kaders, met kalibratie per hoek en een skelet erover.
       </p>
       <div class="roadmap-links">
         <a href="/projection">Projectie Studio →</a>
@@ -69,7 +69,7 @@
       </div>
       <h2>4. Interactive Generative Art (p5.js)</h2>
       <p>
-        Emoji-raster in de kleuren van het schilderij (O(1) perceptuele LUT) + interactieve pixel distortion.
+        Emoji-raster in de kleuren van het schilderij, met pixel distortion die op je beweging reageert.
         Hoe beter je de pose nadoet (0 → 1), hoe kleiner de cellen tot het echte schilderij verschijnt — werkt
         op alle <%= stats.totalPaintings %> schilderijen en op de projector, met PNG-export.
       </p>
@@ -87,7 +87,7 @@
       <p>
         Volledig W3C Webmention-protocol: Microformats2 (<code>h-entry</code>, <code>h-card</code>, <code>u-in-reply-to</code>,
         <code>u-like-of</code>), <code>POST /webmention</code> met bronverificatie, gescheiden weergave van likes/reposts,
-        tekstuele reacties en vermeldingen, én automatische endpoint discovery &amp; verzending bij nieuwe blogposts.
+        tekstuele reacties en vermeldingen, en automatische endpoint discovery &amp; verzending bij nieuwe blogposts.
       </p>
       <div class="roadmap-links">
         <a href="/webmentions">Webmentions Dashboard →</a>

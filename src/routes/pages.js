@@ -1,9 +1,4 @@
-/**
- * Life Imitates Art — Server-Rendered HTML Pages
- * Powered by Comunica over Wikidata RDF + Julian's pose-dataset.ttl.
- * Supports RDF Content Negotiation on /paintings/:id (HTML, Turtle, JSON-LD)
- * and Microformats2 (h-entry) on /blog/:slug.
- */
+// Routes: pagina's
 
 import { Router } from 'express';
 import { knowledgeGraph } from '../rdf/store.js';
@@ -107,7 +102,7 @@ ORDER BY DESC(?date)`,
     id: 'live-wikidata-federation',
     mode: 'wikidata',
     title: 'LIVE federatie: Wikidata endpoint + pose-dataset.ttl',
-    description: 'Bevraagt live https://query.wikidata.org/sparql én je lokale pose-dataset.ttl via Comunica.',
+    description: 'Bevraagt live https://query.wikidata.org/sparql en je lokale pose-dataset.ttl via Comunica.',
     query: `SELECT ?painting ?titel ?pose ?inception
 WHERE {
   ?painting a lia:CuratedPainting ;
@@ -135,7 +130,7 @@ LIMIT 15`,
   },
 ];
 
-// Home: Progressive Painting Description Search + Gallery
+// Home
 pagesRouter.get('/', async (req, res, next) => {
   try {
     const { q = '', pose = '', groupSize = '', collection = '', curated = '' } = req.query;
@@ -161,13 +156,12 @@ pagesRouter.get('/', async (req, res, next) => {
   }
 });
 
-// Painting Detail Page (supports RDF content negotiation!)
+// Schilderij
 pagesRouter.get('/paintings/:id', async (req, res, next) => {
   try {
     const id = req.params.id;
     const accept = req.headers.accept || '';
 
-    // Linked Data Content Negotiation
     if (!accept.includes('text/html') && accept.includes('text/turtle')) {
       const ttl = await knowledgeGraph.serializePaintingTurtle(id);
       if (!ttl) return res.status(404).type('text/plain').send('Not found');
@@ -207,7 +201,7 @@ pagesRouter.get('/paintings/:id', async (req, res, next) => {
   }
 });
 
-// Blog listing
+// Blog
 pagesRouter.get('/blog', async (_req, res, next) => {
   try {
     const posts = await getAllPosts();
@@ -221,7 +215,6 @@ pagesRouter.get('/blog', async (_req, res, next) => {
   }
 });
 
-// New Blog Post form
 pagesRouter.get('/blog/new', requireAdmin, (req, res) => {
   const preselectedId = String(req.query.painting || '');
   const allPaintings = knowledgeGraph.paintings;
@@ -253,7 +246,6 @@ pagesRouter.get('/blog/new', requireAdmin, (req, res) => {
   });
 });
 
-// Create Blog Post (updates Comunica postsStore + RSS 2.0 + auto-sends Webmentions + ActivityPub Create Note!)
 pagesRouter.post('/blog/new', requireAdmin, async (req, res) => {
   const { title, author, paintingId, inReplyTo, replyKind, body, tags } = req.body;
   try {
@@ -280,7 +272,6 @@ pagesRouter.post('/blog/new', requireAdmin, async (req, res) => {
   }
 });
 
-// Individual Blog Post (Microformats2 h-entry + live Webmentions + anonymous ActivityPub replies)
 pagesRouter.get('/blog/:slug', async (req, res, next) => {
   try {
     const post = await getPostBySlug(req.params.slug);
@@ -317,7 +308,7 @@ pagesRouter.get('/blog/:slug', async (req, res, next) => {
   }
 });
 
-// Interactive Comunica SPARQL Explorer
+// SPARQL Explorer
 pagesRouter.get('/sparql-explorer', (_req, res) => {
   const stats = knowledgeGraph.getStats();
   res.render('sparql-explorer', {
@@ -328,7 +319,7 @@ pagesRouter.get('/sparql-explorer', (_req, res) => {
   });
 });
 
-// Interactive Projection Mapping — Control Studio
+// Projectie
 pagesRouter.get('/projection', (_req, res) => {
   res.render('projection', {
     pageTitle: 'Interactive Projection Mapping — Studio',
@@ -338,7 +329,6 @@ pagesRouter.get('/projection', (_req, res) => {
   });
 });
 
-// Interactive Projection Mapping — Fullscreen Projector Stage
 pagesRouter.get('/projection/stage', (_req, res) => {
   res.render('projection-stage', {
     pageTitle: 'Projector Stage — Life Imitates Art',
@@ -346,7 +336,7 @@ pagesRouter.get('/projection/stage', (_req, res) => {
   });
 });
 
-// Continuous Hallway TV + Webcam Kiosk Mode
+// TV-gang
 pagesRouter.get('/kiosk', (_req, res) => {
   res.render('kiosk', {
     pageTitle: 'Life Imitates Art — TV-Gang Kiosk',
@@ -354,7 +344,7 @@ pagesRouter.get('/kiosk', (_req, res) => {
   });
 });
 
-// Interactive Generative Art Studio (p5.js emoji mosaic & pixel distortion on all 152 paintings)
+// Art Studio
 pagesRouter.get('/art', (req, res) => {
   const paintings = knowledgeGraph.paintings;
   const requestedId = String(req.query.painting || '');
@@ -368,7 +358,7 @@ pagesRouter.get('/art', (req, res) => {
   });
 });
 
-// Roadmap & 6 Topics Tracker (revised after lecturer feedback)
+// Topics
 pagesRouter.get('/roadmap', (_req, res) => {
   const stats = knowledgeGraph.getStats();
   res.render('roadmap', {

@@ -4,7 +4,6 @@ import { analyzeScene } from '../public/js/pose-classifier.js';
 
 const FRAME = { width: 640, height: 480 };
 
-/** A person standing upright with arms down, as MoveNet would report it. */
 const STANDING = {
   nose: [320, 90], left_eye: [328, 84], right_eye: [312, 84], left_ear: [338, 88], right_ear: [302, 88],
   left_shoulder: [355, 140], right_shoulder: [285, 140],

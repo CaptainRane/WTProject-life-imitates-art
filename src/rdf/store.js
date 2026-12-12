@@ -1,17 +1,4 @@
-/**
- * Life Imitates Art — Comunica Multi-Source RDF & SPARQL 1.1 Engine
- *
- * Uses @comunica/query-sparql directly over multiple RDF sources (no custom
- * SPARQL server / triple store needed):
- *   1. data/wikidata-paintings.ttl  — existing Linked Data harvested from Wikidata via Comunica CONSTRUCT
- *   2. data/pose-dataset.ttl        — Julian's curated 15-painting pose & group-size dataset (linked via wd:Q...)
- *   3. data/ontology.ttl            — custom lia: vocabulary (poses, detection rules, group sizes)
- *   4. dynamic postsStore           — blog posts (lia:ArtBlogPost) linked to wd:Q... paintings
- *
- * Also supports live external federation via Comunica against:
- *   - https://query.wikidata.org/sparql  (live Wikidata + local pose-dataset.ttl)
- *   - https://stad.gent/sparql           (Design Museum Gent LDES / CoGhent)
- */
+// Linked Data: RDF-bronnen en SPARQL met Comunica
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -28,7 +15,7 @@ const uaFetch = (input, init = {}) => {
   return safeFetch(input.url ?? input, { ...init, headers });
 };
 
-export const PREFIXES = `
+const PREFIXES = `
 PREFIX rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX rdfs:    <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX owl:     <http://www.w3.org/2002/07/owl#>
@@ -57,7 +44,7 @@ const EXPRESSIVE_POSES = new Set([
 ]);
 
 const STOP_WORDS = new Set([
-  // Dutch
+  // Nederlands
   'de', 'het', 'een', 'en', 'van', 'ik', 'te', 'dat', 'die', 'in', 'is', 'op',
   'aan', 'met', 'als', 'voor', 'had', 'er', 'maar', 'om', 'hem', 'dan', 'zou',
   'of', 'wat', 'mijn', 'men', 'dit', 'zo', 'door', 'over', 'ze', 'zich', 'bij',
@@ -68,7 +55,7 @@ const STOP_WORDS = new Set([
   'eens', 'hier', 'wie', 'werd', 'altijd', 'wordt', 'kunnen', 'ons', 'zelf',
   'tegen', 'na', 'wil', 'niets', 'uw', 'iemand', 'andere', 'schilderij',
   'waarop', 'waar', 'zie', 'ziet',
-  // English
+  // Engels
   'the', 'a', 'an', 'and', 'or', 'but', 'if', 'in', 'on', 'at', 'to', 'for',
   'of', 'with', 'by', 'from', 'up', 'about', 'into', 'over', 'after', 'is',
   'are', 'was', 'were', 'be', 'been', 'being', 'have', 'has', 'had', 'do',
@@ -83,7 +70,7 @@ function normalizeText(str = '') {
     .replace(/[\u0300-\u036f]/g, '');
 }
 
-export function tokenizeDescription(text = '') {
+function tokenizeDescription(text = '') {
   return [
     ...new Set(
       normalizeText(text)
@@ -102,7 +89,6 @@ function escapeSparqlLiteral(str = '') {
     .replace(/\r|\n/g, ' ');
 }
 
-/** Wikimedia only makes thumbnails in fixed widths (..., 500, 960, 1280, ...). */
 function toCommonsSizedUrl(rawUrl, width) {
   if (!rawUrl) return '';
   const httpsUrl = rawUrl.replace(/^http:\/\/commons\.wikimedia\.org\//, 'https://commons.wikimedia.org/');
@@ -132,10 +118,6 @@ function pickLabel(langMap, fallback = '') {
   return langMap.nl || langMap.en || Object.values(langMap)[0] || fallback;
 }
 
-/**
- * Read a Comunica result stream, optionally with a maximum number of rows and a time limit.
- * The public /sparql endpoint uses both, so one heavy query cannot block the museum.
- */
 async function collect(stream, { maxRows = Infinity, timeoutMs = 0 } = {}) {
   const rows = [];
   const timer = timeoutMs
@@ -167,12 +149,12 @@ class ComunicaKnowledgeGraph {
     this.poseStore = new Store();
     this.ontologyStore = new Store();
     this.postsStore = new Store();
-    this.searchStore = new Store();    // lia:search* literals, derived from the stores above
+    this.searchStore = new Store();
 
     this.paintings = [];
     this.paintingsById = new Map();
-    this.posesVocab = new Map();       // localName -> { uri, id, labelNl, labelEn, detectionRule }
-    this.groupSizesVocab = new Map();  // localName -> { uri, id, labelNl, labelEn, minPersons, maxPersons }
+    this.posesVocab = new Map();
+    this.groupSizesVocab = new Map();
     this.facetsCache = { poses: [], groupSizes: [], collections: [] };
     this.loaded = false;
   }
@@ -219,11 +201,7 @@ class ComunicaKnowledgeGraph {
     }
   }
 
-  /**
-   * Comunica has no full-text index. Searching through all labels with FILTER(CONTAINS())
-   * takes about a second, so each painting gets four normalized literals to search in:
-   * lower case, without accents, Dutch and English together.
-   */
+  // Zoekteksten klaarzetten
   _buildSearchStore() {
     const { namedNode, literal, quad } = DataFactory;
     const LIA = 'http://lifeimitatesart.local/vocab#';
@@ -265,13 +243,7 @@ class ComunicaKnowledgeGraph {
     this.postsStore.addQuads(quads);
   }
 
-  /**
-   * Execute an arbitrary SPARQL 1.1 query via Comunica.
-   * Modes:
-   *   - 'local'    : federated across [wikidataStore, poseStore, ontologyStore, postsStore, searchStore]
-   *   - 'wikidata' : LIVE federated across [https://query.wikidata.org/sparql, poseStore, ontologyStore]
-   *   - 'dmg'      : LIVE query against Design Museum Gent (https://stad.gent/sparql)
-   */
+  // SPARQL uitvoeren
   async runSparql(queryString, { mode = 'local', ...limits } = {}) {
     const start = performance.now();
     const trimmed = String(queryString || '').trim();
@@ -279,7 +251,6 @@ class ComunicaKnowledgeGraph {
     const fullQuery = hasPrefixes ? trimmed : `${PREFIXES}\n${trimmed}`;
 
     let sources;
-    // Also in local mode: a query may contain SERVICE <url>
     let extraCtx = { fetch: uaFetch };
 
     if (mode === 'wikidata') {
@@ -298,7 +269,6 @@ class ComunicaKnowledgeGraph {
 
     const ctx = { sources, ...extraCtx };
 
-    // Detect query form (SELECT, ASK, CONSTRUCT, DESCRIBE)
     const cleanForType = fullQuery
       .replace(/^\s*(#.*|\s+|(PREFIX|BASE)\s+[^\n]+)*/gim, '')
       .trim()
@@ -330,7 +300,6 @@ class ComunicaKnowledgeGraph {
       };
     }
 
-    // SELECT
     const bindingsStream = await this.engine.queryBindings(fullQuery, ctx);
     const rawRows = await collect(bindingsStream, limits);
     const elapsedMs = Number((performance.now() - start).toFixed(2));
@@ -366,11 +335,9 @@ class ComunicaKnowledgeGraph {
     };
   }
 
-  /**
-   * Build in-memory structured view of paintings & vocabulary using federated Comunica SPARQL queries.
-   */
+  // Schilderijen en woordenlijsten inladen
   async _buildIndexesViaComunica() {
-    // 1. Load Pose vocabulary from ontologyStore via Comunica
+    // Poses
     const poseRes = await this.runSparql(`
       SELECT ?pose ?label ?rule WHERE {
         ?pose a lia:Pose ; rdfs:label ?label .
@@ -397,7 +364,7 @@ class ComunicaKnowledgeGraph {
       if (row.rule?.value) entry.detectionRule = row.rule.value;
     }
 
-    // 2. Load GroupSize vocabulary from ontologyStore via Comunica
+    // Groepsgroottes
     const gsRes = await this.runSparql(`
       SELECT ?gs ?label ?min ?max WHERE {
         ?gs a lia:GroupSize ; rdfs:label ?label .
@@ -425,7 +392,7 @@ class ComunicaKnowledgeGraph {
       else if (lang === 'en') entry.labelEn = row.label.value;
     }
 
-    // 3. Federated Comunica query combining wikidataStore + poseStore!
+    // Schilderijen
     const coreRes = await this.runSparql(`
       SELECT ?p ?image ?inception WHERE {
         ?p a schema:Painting ; wdt:P18 ?image .
@@ -444,10 +411,10 @@ class ComunicaKnowledgeGraph {
           titles: {},
           titleNlOverride: '',
           descriptions: {},
-          artists: new Map(),      // uri -> { uri, nl, en }
-          collections: new Map(),  // uri -> { uri, nl, en }
-          movements: new Map(),    // uri -> { uri, nl, en }
-          depicts: new Map(),      // uri -> { uri, nl, en }
+          artists: new Map(),
+          collections: new Map(),
+          movements: new Map(),
+          depicts: new Map(),
           year: '',
           rawImage: row.image.value,
           isCurated: false,
@@ -462,7 +429,6 @@ class ComunicaKnowledgeGraph {
       }
     }
 
-    // Labels & descriptions from wikidataStore
     const labelsRes = await this.runSparql(`
       SELECT ?p ?label WHERE { ?p a schema:Painting ; rdfs:label ?label . }
     `);
@@ -483,7 +449,6 @@ class ComunicaKnowledgeGraph {
       p.descriptions[lang] = row.desc.value;
     }
 
-    // Creators, collections, movements, depicts (wdt:P180)
     const loadRelated = async (pred, targetField) => {
       const r = await this.runSparql(`
         SELECT ?p ?obj ?lbl WHERE {
@@ -499,7 +464,6 @@ class ComunicaKnowledgeGraph {
           p[targetField].set(objUri, { uri: objUri, id: extractQid(objUri), nl: '', en: '' });
         }
         if (row.lbl) {
-          // "mul" is Wikidata's label for all languages, e.g. the name of a painter
           const lang = row.lbl['xml:lang'] === 'mul' ? 'en' : row.lbl['xml:lang'] || 'en';
           p[targetField].get(objUri)[lang] = row.lbl.value;
         }
@@ -513,7 +477,7 @@ class ComunicaKnowledgeGraph {
       loadRelated('wdt:P180', 'depicts'),
     ]);
 
-    // Merge curated pose-dataset.ttl triples via Comunica!
+    // Eigen pose-dataset
     const curatedRes = await this.runSparql(`
       SELECT ?p ?titleNl ?pose ?gs ?note WHERE {
         ?p a lia:CuratedPainting .
@@ -533,7 +497,6 @@ class ComunicaKnowledgeGraph {
       if (row.note?.value) p.poseNote = row.note.value;
     }
 
-    // Finalize normalized painting objects
     const paintings = [];
     for (const raw of map.values()) {
       const title = raw.titleNlOverride || raw.titles.nl || raw.titles.en || raw.id;
@@ -573,7 +536,6 @@ class ComunicaKnowledgeGraph {
 
       const groupSize = raw.groupSizeId ? this.groupSizesVocab.get(raw.groupSizeId) || null : null;
 
-      // Build multilingual normalized search corpus from Wikidata + pose-dataset
       const searchParts = [
         title,
         raw.titles.nl,
@@ -620,7 +582,6 @@ class ComunicaKnowledgeGraph {
       paintings.push(painting);
     }
 
-    // Sort: curated pose-dataset paintings first, then richer depicts count, then title
     paintings.sort((a, b) => {
       if (a.isCurated !== b.isCurated) return a.isCurated ? -1 : 1;
       return b.depicts.length - a.depicts.length || a.title.localeCompare(b.title, 'nl');
@@ -629,7 +590,7 @@ class ComunicaKnowledgeGraph {
     this.paintings = paintings;
     this.paintingsById = new Map(paintings.map((p) => [p.id, p]));
 
-    // Build facet counts
+    // Filters
     const poseCounts = new Map();
     const gsCounts = new Map();
     const collCounts = new Map();
@@ -669,14 +630,7 @@ class ComunicaKnowledgeGraph {
     };
   }
 
-  /**
-   * Progressive multilingual search (Linked Data doel 4).
-   *
-   * One SPARQL query does the searching and ranking. Per word (?m0, ?m1, ...) it returns
-   * 1 or 0, so the page can show how every extra word narrows the result. Paintings with
-   * all words are exact matches; the others are the closest matches.
-   * The query on the page is the query that ran, so visitors can repeat it on /sparql-explorer.
-   */
+  // Zoeken
   async searchPaintings({ q = '', pose = '', groupSize = '', collection = '', curatedOnly = false, limit = 36 } = {}) {
     const start = performance.now();
     const tokens = tokenizeDescription(q).slice(0, MAX_SEARCH_WORDS);
@@ -762,24 +716,12 @@ class ComunicaKnowledgeGraph {
     };
   }
 
-  /**
-   * Match webcam-detected poses + continuous pose confidences + person count
-   * against the curated pose-dataset.ttl via a federated Comunica SPARQL query.
-   *
-   * Key refinements:
-   *  - Expressive poses dominate (78% pose / 22% group) so doing a pose alone in front
-   *    of a webcam ALWAYS unlocks dramatic works (De Schreeuw, De derde mei, De arenleesters,
-   *    De dans, Ophelia, Napoleon, Het melkmeisje, De wandelaar) instead of locking onto 1 painting!
-   *  - Neutral standing/crowds lean on groupSize (65% group / 35% pose) with optional variety rotation.
-   *  - Continuous pose confidence (0..1) scales the final similarity so the p5.js emoji mosaic
-   *    sharpens live as you hold the pose stronger!
-   */
+  // Pose vergelijken met schilderijen
   async matchPose({ poses = [], confidences = {}, personCount = 1, rotate = 0 } = {}) {
     const count = Math.max(0, Number(personCount) || 0);
     const targetGroupSize =
       count <= 1 ? 'Single' : count === 2 ? 'Couple' : count <= 5 ? 'SmallGroup' : 'Crowd';
 
-    // Federated Comunica query over poseStore + ontologyStore + wikidataStore
     const res = await this.runSparql(`
       SELECT ?painting ?pose ?gs ?minP ?maxP WHERE {
         ?painting a lia:CuratedPainting ;
@@ -808,8 +750,6 @@ class ComunicaKnowledgeGraph {
     const detectedSet = new Set(detectedList);
     const hasExpressive = detectedList.some((p) => EXPRESSIVE_POSES.has(p));
 
-    // When an expressive pose is performed, let the pose drive matching (0.78) so
-    // a solo visitor can trigger every pose in the museum; when neutral, group size leads (0.65).
     const poseWeight = hasExpressive ? 0.78 : 0.35;
     const groupWeight = 1 - poseWeight;
 
@@ -820,12 +760,11 @@ class ComunicaKnowledgeGraph {
       const painting = this.paintingsById.get(entry.id);
       if (!painting) continue;
 
-      // Group size similarity (smooth distance decay)
+      // Aantal personen
       const dist = Math.abs(gsOrder.indexOf(targetGroupSize) - gsOrder.indexOf(entry.groupSizeId));
       const groupScore = dist === 0 ? 1 : dist === 1 ? 0.55 : dist === 2 ? 0.28 : 0.12;
 
-      // Expressive-aware pose overlap weighted by continuous MoveNet confidence
-      // Ignore generic 'Standing' on the painting when comparing against a clear expressive pose
+      // Poses
       const paintingExpressive = [...entry.poses].filter((p) => EXPRESSIVE_POSES.has(p));
       const effectivePaintingPoses =
         hasExpressive && paintingExpressive.length > 0 ? new Set(paintingExpressive) : entry.poses;
@@ -845,13 +784,11 @@ class ComunicaKnowledgeGraph {
             weightedHits += c;
           }
         }
-        // Blend recall of detected expressive poses + Jaccard precision
         const unionSize = new Set([...effectivePaintingPoses, ...effectiveDetected]).size;
         const jaccard = weightedHits / Math.max(unionSize, 1);
         const recall = weightedHits / Math.max(effectiveDetected.size, 1);
         poseScore = recall * 0.6 + jaccard * 0.4;
 
-        // Gentle related-pose credit (BothArmsRaised <-> ArmsRaised) — never beats a direct match
         if (poseScore === 0) {
           if (effectiveDetected.has('BothArmsRaised') && effectivePaintingPoses.has('ArmsRaised')) {
             poseScore = 0.22;
@@ -876,7 +813,7 @@ class ComunicaKnowledgeGraph {
 
     ranked.sort((a, b) => b.similarity - a.similarity || a.painting.title.localeCompare(b.painting.title, 'nl'));
 
-    // Gentle variety rotation ONLY among top near-tied neutral candidates (when no expressive pose)
+    // Afwisselen bij gelijke scores
     const rot = Math.max(0, Number(rotate) || 0);
     if (!hasExpressive && rot > 0 && ranked.length > 2) {
       const topScore = ranked[0].similarity;

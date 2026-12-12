@@ -1,18 +1,7 @@
-/**
- * Life Imitates Art — Refined MoveNet Pose Classifier (Continuous Confidence 0..1)
- *
- * Improvements over v1:
- *  - Classifies 12 distinct lia:Pose classes (separates ArmsRaised [1 arm] vs BothArmsRaised [2 arms]!)
- *  - Computes smooth continuous confidence scores (0..1) per pose so the p5.js emoji mosaic
- *    sharpens smoothly in real time as you lift your arm higher or move hands closer to your face!
- *  - Prevents CloseUp & Standing from hijacking expressive poses on laptop/hallway webcams
- *  - Works accurately for both full-body hallway shots AND upper-body laptop shots
- *
- * Pure ES module (zero DOM/TF dependencies) — unit-tested on all 12 poses.
- */
+// Poses herkennen
 
 export const POSE_LABELS_NL = {
-  ArmsRaised: 'één arm omhoog',
+  ArmsRaised: 'een arm omhoog',
   BothArmsRaised: 'beide armen omhoog',
   HandsOnFace: 'handen tegen het gezicht',
   ArmsOutstretched: 'armen gespreid',
@@ -27,7 +16,7 @@ export const POSE_LABELS_NL = {
 };
 
 export const GROUP_LABELS_NL = {
-  Single: 'één persoon',
+  Single: 'een persoon',
   Couple: 'koppel (2 personen)',
   SmallGroup: 'kleine groep (3–5)',
   Crowd: 'menigte (6+)',
@@ -46,7 +35,7 @@ export const EXPRESSIVE_POSES = new Set([
   'BackTurned',
 ]);
 
-// MoveNet 17 COCO skeleton connections
+// Verbindingen van het skelet
 export const SKELETON_EDGES = [
   ['nose', 'left_eye'],
   ['nose', 'right_eye'],
@@ -93,10 +82,8 @@ function midpoint(a, b) {
   return a || b || null;
 }
 
-/**
- * Determine whether a MoveNet detection represents a valid person (filters ghost skeletons).
- */
-export function isValidPerson(pose, minScore = DEFAULT_MIN_SCORE) {
+// Scores per pose
+function isValidPerson(pose, minScore = DEFAULT_MIN_SCORE) {
   if (!pose || !Array.isArray(pose.keypoints)) return false;
   if (typeof pose.score === 'number' && pose.score < 0.24) return false;
   let visible = 0;
@@ -106,10 +93,7 @@ export function isValidPerson(pose, minScore = DEFAULT_MIN_SCORE) {
   return visible >= 5;
 }
 
-/**
- * Compute continuous confidence scores (0..1) for every lia:Pose on one person.
- */
-export function scorePersonPoses(pose, frame = { width: 640, height: 480 }) {
+function scorePersonPoses(pose, frame = { width: 640, height: 480 }) {
   const kp = getKpMap(pose);
   const scores = {};
 
@@ -137,17 +121,16 @@ export function scorePersonPoses(pose, frame = { width: 640, height: 480 }) {
 
   const shoulderWidth = ls && rs ? Math.abs(ls.x - rs.x) : frame.width * 0.18;
   const torsoDx = shoulderMid && hipMid ? Math.abs(shoulderMid.x - hipMid.x) : 0;
-  const torsoDy = shoulderMid && hipMid ? hipMid.y - shoulderMid.y : 0; // positive = upright
+  const torsoDy = shoulderMid && hipMid ? hipMid.y - shoulderMid.y : 0;
   const torsoLen = shoulderMid && hipMid ? Math.hypot(torsoDx, torsoDy) : Math.max(shoulderWidth * 1.4, 1);
   const scale = Math.max(shoulderWidth, torsoLen * 0.55, 24);
 
-  // Body orientation: Reclining vs Bending vs Upright
   const torsoHorizontal = Boolean(shoulderMid && hipMid && torsoDx > Math.abs(torsoDy) * 1.2);
   const legsHorizontal =
     kneeMid && hipMid ? Math.abs(kneeMid.x - hipMid.x) > Math.abs(kneeMid.y - hipMid.y) : false;
   const isReclining = torsoHorizontal && (!kneeMid || legsHorizontal);
 
-  // 1. BackTurned — shoulders clearly visible, face keypoints absent (works on upper-body webcam too!)
+  // Rug naar de camera
   if (ls && rs && (ls.score ?? 0) >= 0.4 && (rs.score ?? 0) >= 0.4) {
     const rawMap = Object.fromEntries((pose.keypoints || []).map((k) => [k.name, k.score ?? 0]));
     const maxFace = Math.max(rawMap.nose ?? 0, rawMap.left_eye ?? 0, rawMap.right_eye ?? 0);
@@ -156,7 +139,7 @@ export function scorePersonPoses(pose, frame = { width: 640, height: 480 }) {
     }
   }
 
-  // 2. HandsOnFace ("De Schreeuw") — both wrists at cheek/ear level (NOT high above the head!)
+  // Handen tegen het gezicht
   if (!isReclining && lw && rw && shoulderMid && headRef) {
     const atFaceHeight =
       lw.y >= headRef.y - scale * 0.22 &&
@@ -173,7 +156,7 @@ export function scorePersonPoses(pose, frame = { width: 640, height: 480 }) {
     }
   }
 
-  // 3. BothArmsRaised vs ArmsRaised (1 arm up) — continuous height score!
+  // Armen omhoog
   if (!isReclining && !(scores.HandsOnFace >= 0.55)) {
     const leftLift = lw && ls ? (ls.y - lw.y) / scale : -1;
     const rightLift = rw && rs ? (rs.y - rw.y) / scale : -1;
@@ -189,7 +172,7 @@ export function scorePersonPoses(pose, frame = { width: 640, height: 480 }) {
     }
   }
 
-  // 4. ArmsOutstretched — wide arm span near shoulder height
+  // Armen gespreid
   if (lw && rw && ls && rs) {
     const wristSpan = Math.abs(lw.x - rw.x);
     const ratio = wristSpan / Math.max(shoulderWidth, scale * 0.85);
@@ -200,7 +183,7 @@ export function scorePersonPoses(pose, frame = { width: 640, height: 480 }) {
     }
   }
 
-  // 5. HandsTogether — both wrists clearly detected in front of chest/torso & close together
+  // Handen samen
   if (
     !isReclining &&
     lw &&
@@ -220,12 +203,12 @@ export function scorePersonPoses(pose, frame = { width: 640, height: 480 }) {
     }
   }
 
-  // 6. Reclining
+  // Liggen
   if (isReclining) {
     scores.Reclining = clamp01(0.65 + (torsoDx / Math.max(torsoLen, 1) - 0.7) * 1.1);
   }
 
-  // 7. Bending forward (torso tilted >= 40° while standing)
+  // Voorover buigen
   if (shoulderMid && hipMid && !isReclining) {
     const angleDeg = (Math.atan2(torsoDx, Math.max(torsoDy, 1)) * 180) / Math.PI;
     const headLow = headRef && headRef.y >= hipMid.y - torsoLen * 0.28;
@@ -235,7 +218,7 @@ export function scorePersonPoses(pose, frame = { width: 640, height: 480 }) {
     }
   }
 
-  // 8. Kneeling vs Sitting vs Standing
+  // Knielen, zitten of staan
   if (shoulderMid && hipMid && !isReclining && !(scores.Bending >= 0.5)) {
     const hipToKneeDy = kneeMid ? kneeMid.y - hipMid.y : null;
     const kneeToAnkleDy = kneeMid && ankleMid ? ankleMid.y - kneeMid.y : null;
@@ -249,7 +232,7 @@ export function scorePersonPoses(pose, frame = { width: 640, height: 480 }) {
     }
   }
 
-  // 9. CloseUp — ONLY when very close (>= 44% frame width) AND not overshadowed by a dramatic pose
+  // Close-up
   const hasStrongExpressive = Object.entries(scores).some(
     ([name, val]) => EXPRESSIVE_POSES.has(name) && val >= 0.5
   );
@@ -261,7 +244,6 @@ export function scorePersonPoses(pose, frame = { width: 640, height: 480 }) {
     }
   }
 
-  // Fallback if upper body is upright and nothing triggered
   if (Object.keys(scores).length === 0 && shoulderMid) {
     const widthFrac = ls && rs ? shoulderWidth / Math.max(frame.width, 1) : 0;
     if (widthFrac >= 0.38) scores.CloseUp = 0.62;
@@ -271,17 +253,13 @@ export function scorePersonPoses(pose, frame = { width: 640, height: 480 }) {
   return scores;
 }
 
-/**
- * Classify a single MoveNet person into ordered lia:Pose IDs (expressive poses first!).
- */
-export function classifyPerson(pose, frame = { width: 640, height: 480 }) {
+// Hele camerabeeld
+function classifyPerson(pose, frame = { width: 640, height: 480 }) {
   const scores = scorePersonPoses(pose, frame);
   const hasExpressive = Object.entries(scores).some(
     ([name, val]) => EXPRESSIVE_POSES.has(name) && val >= 0.5
   );
 
-  // Drop generic Standing from the primary label list when an expressive pose is clearly active,
-  // so neutral standing works don't dilute expressive pose matching!
   const filtered = Object.entries(scores)
     .filter(([name, val]) => val >= 0.45 && !(hasExpressive && name === 'Standing'))
     .sort((a, b) => b[1] - a[1]);
@@ -289,10 +267,6 @@ export function classifyPerson(pose, frame = { width: 640, height: 480 }) {
   return filtered.map(([name]) => name);
 }
 
-/**
- * Aggregate MoveNet MultiPose detections for the entire camera frame,
- * returning discrete poses, continuous confidence map, and per-person breakdown.
- */
 export function analyzeScene(rawPoses = [], frame = { width: 640, height: 480 }) {
   const valid = rawPoses.filter((p) => isValidPerson(p));
   const personCount = valid.length;

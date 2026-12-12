@@ -25,7 +25,7 @@ const toolbar = byId('kiosk-toolbar');
 const camStatus = byId('kiosk-cam-status');
 const camSelect = byId('kiosk-camera-select');
 const viewBtn = byId('kiosk-view-btn');
-const fediverseBtn = byId('kiosk-fediverse-btn'); // only there for the logged-in owner
+const fediverseBtn = byId('kiosk-fediverse-btn');
 const fsBtn = byId('kiosk-fs-btn');
 
 const cameraBox = byId('kiosk-camera');

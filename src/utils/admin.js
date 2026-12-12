@@ -1,13 +1,4 @@
-/**
- * Life Imitates Art — Login for the museum owner
- *
- * Reading is public; writing (new posts, sending messages, calibration) is not.
- *  - Locally without ADMIN_PASSWORD: everything is open, handy while developing.
- *  - Public deployment without ADMIN_PASSWORD: writing is switched off.
- *  - With ADMIN_PASSWORD: log in on /login.
- *
- * The cookie only holds an expiry date with an HMAC signature, so no sessions are stored.
- */
+// Inloggen als beheerder
 
 import crypto from 'node:crypto';
 import { Router } from 'express';
@@ -63,13 +54,12 @@ export function requireAdmin(req, res, next) {
   });
 }
 
-/** Only allow redirects to a path on this site, never to another website. */
 export function localPath(value, fallback = '/') {
   const path = String(value || '');
   return /^\/(?![/\\])/.test(path) ? path : fallback;
 }
 
-const attempts = new Map(); // ip -> { count, since }
+const attempts = new Map();
 
 function tooManyAttempts(ip) {
   const now = Date.now();
@@ -111,7 +101,7 @@ adminRouter.post('/login', (req, res) => {
   attempts.delete(req.ip);
   res.cookie(COOKIE, createAdminToken(), {
     httpOnly: true,
-    sameSite: 'lax', // other websites cannot send this cookie along with a POST (CSRF)
+    sameSite: 'lax',
     secure: req.secure,
     maxAge: MAX_AGE_MS,
   });

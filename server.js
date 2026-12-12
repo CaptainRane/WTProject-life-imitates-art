@@ -1,14 +1,4 @@
-/**
- * Life Imitates Art — Main Express Server
- *
- * Virtueel & geprojecteerd museum ("het museum dat je nadoet"):
- *  - Linked Data & SPARQL (Skilled) : Bestaande Wikidata Linked Data via Comunica + eigen pose-dataset.ttl
- *  - RSS 2.0 (Average)              : Kunstblog met Media RSS thumbnails (/rss.xml)
- *  - Webmention (Skilled)           : Gedecentraliseerde reacties ontvangen, verifiëren en versturen
- *  - Interactive Projection Mapping (Expert) : MoveNet MultiPose + corner-pin projectie in lege kaders
- *  - Interactive Generative Art (Skilled)    : p5.js emoji-raster & pixel distortion gekoppeld aan pose-score
- *  - ActivityPub (Skilled)          : Anoniem delen van emoji-versies op de Fediverse
- */
+// Life Imitates Art: server
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,14 +20,13 @@ async function start() {
 
   const app = express();
 
-  // Trust reverse proxy headers (Render, Railway, Fly.io, Cloudflare Tunnel) so req.protocol === 'https'
   app.set('trust proxy', 1);
   app.set('view engine', 'ejs');
   app.set('views', path.join(__dirname, 'src/views'));
   app.disable('x-powered-by');
   app.locals.jsonForScript = jsonForScript;
 
-  // Parse JSON + ActivityPub JSON-LD and preserve exact rawBody for SHA-256 HTTP Signature verification
+  // Body parsers (rawBody is nodig voor de handtekening van ActivityPub)
   app.use(
     express.json({
       limit: '8mb',
@@ -54,7 +43,7 @@ async function start() {
 
   app.use((req, res, next) => {
     const baseUrl = getBaseUrl(req);
-    // Advertise W3C Webmention endpoint in HTTP Link header (Section 3.1.2)
+    // Gegevens voor elke pagina
     res.set('Link', `<${baseUrl}/webmention>; rel="webmention"`);
     res.locals.currentPath = req.path;
     res.locals.isAdmin = isAdmin(req);
@@ -72,7 +61,7 @@ async function start() {
     next();
   });
 
-  // Health check endpoint for cloud deployments (Render / Railway / Fly.io)
+  // Status
   app.get('/health', (_req, res) => {
     res.json({
       ok: true,

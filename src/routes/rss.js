@@ -1,11 +1,4 @@
-/**
- * Life Imitates Art — RSS 2.0 Feed Route (/rss.xml & /feed.xml)
- *
- * Compliant with W3C Feed Validation Service:
- *  - 10 most recent painting blog posts
- *  - Atom self-link, Dublin Core creator, categories, full HTML content:encoded
- *  - Media RSS (<media:thumbnail> & <media:content>) for painting thumbnails
- */
+// Routes: RSS
 
 import { Router } from 'express';
 import { getAllPosts } from '../posts/store.js';
@@ -22,7 +15,7 @@ function escapeXml(str = '') {
     .replace(/'/g, '&apos;');
 }
 
-export async function buildRssXml(baseUrl) {
+async function buildRssXml(baseUrl) {
   const posts = (await getAllPosts()).slice(0, 10);
   const lastBuildDate = posts.length
     ? new Date(posts[0].publishedAt).toUTCString()

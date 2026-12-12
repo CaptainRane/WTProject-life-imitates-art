@@ -1,6 +1,4 @@
-/* ==========================================================================
-   Life Imitates Art — Projection Studio & Fullscreen Projector Stage Styles
-   ========================================================================== */
+/* Projectie Studio */
 
 .proj-hero {
   padding: 2rem 0 1.3rem;
@@ -183,7 +181,7 @@
 
 .pose-toggle input { accent-color: var(--accent); }
 
-/* Embedded Projector Stage Preview */
+/* Voorbeeld van het projectiescherm */
 .stage-preview-wrap {
   position: relative;
   aspect-ratio: 16 / 9;
@@ -247,7 +245,7 @@
   flex-shrink: 0;
 }
 
-/* Matches List */
+/* Beste matches */
 .matches-list {
   display: grid;
   gap: 0.65rem;
@@ -311,7 +309,7 @@
   font-size: 0.78rem;
 }
 
-/* Cheat Sheet Grid */
+/* Overzicht van de schilderijen */
 .cheat-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
@@ -354,10 +352,7 @@
   gap: 0.25rem;
 }
 
-/* ==========================================================================
-   FULLSCREEN PROJECTOR STAGE (/projection/stage)
-   Pure #000 black background so ONLY the calibrated frames emit projector light!
-   ========================================================================== */
+/* Projectiescherm */
 
 body.stage-body {
   margin: 0;
@@ -437,7 +432,7 @@ body.stage-body {
   color: rgba(255, 255, 255, 0.78);
 }
 
-/* Calibration Grid & Corner-Pin Handles */
+/* Kalibratie */
 .cal-grid {
   position: absolute;
   inset: 0;
@@ -511,7 +506,7 @@ body.stage-body {
   outline: 3px solid #ffe066;
 }
 
-/* Floating Stage HUD (hidden in preview or with H key) */
+/* Menu */
 #stage-hud {
   position: fixed;
   top: 14px;
@@ -545,9 +540,7 @@ body.stage-body {
 #stage-hud button.active { background: #9c3b28; border-color: #e06d53; }
 #stage-hud .hud-hint { color: #b9b1a4; font-size: 0.76rem; }
 
-/* ==========================================================================
-   Phase 3 Additions: Art Layer on Stage, p5 Art Studio (/art) & TV Kiosk (/kiosk)
-   ========================================================================== */
+/* Camerakeuze en effecten */
 
 .cam-select {
   padding: 0.35rem 0.55rem;
@@ -586,7 +579,7 @@ body.stage-body {
   z-index: 8;
 }
 
-/* p5.js Art Studio (/art) */
+/* Art Studio */
 .art-studio-grid {
   display: grid;
   grid-template-columns: 1.3fr 0.85fr;
@@ -655,9 +648,7 @@ body.stage-body {
   margin-top: 0.25rem;
 }
 
-/* ==========================================================================
-   HALLWAY TV KIOSK MODE (/kiosk)
-   ========================================================================== */
+/* TV-gang */
 
 body.kiosk-body {
   margin: 0;
@@ -670,7 +661,6 @@ body.kiosk-body {
   font-family: var(--font-sans);
 }
 
-/* Two panels: the visitor on the left, the painting on the right */
 #kiosk-root {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -697,7 +687,6 @@ body.kiosk-body {
   container-type: size;
 }
 
-/* As large as possible inside the panel, in the proportions of the camera: nobody is cropped */
 #kiosk-camera {
   --camera-ratio: 1.3333;
   position: relative;
@@ -717,7 +706,7 @@ body.kiosk-body {
 }
 
 #kiosk-video {
-  transform: scaleX(-1); /* a mirror is easier to pose in front of */
+  transform: scaleX(-1);
 }
 
 #kiosk-camera.skeleton-only #kiosk-video {
@@ -750,7 +739,7 @@ body.kiosk-body {
 }
 
 .kiosk-caption {
-  min-height: clamp(8.5rem, 21vh, 14rem); /* same height on both sides: nothing jumps */
+  min-height: clamp(8.5rem, 21vh, 14rem);
 }
 
 .kiosk-caption h2 {

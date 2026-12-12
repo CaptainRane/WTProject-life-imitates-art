@@ -1,18 +1,4 @@
-/**
- * Life Imitates Art — Reusable p5.js Generative Art Engine (Instance Mode)
- *
- * Powers Interactive Generative Art across:
- *   - /art (website studio for all 152 paintings + PNG export)
- *   - /projection/stage (corner-pinned projector frames)
- *   - /kiosk (only for the emoji version that is shared on the Fediverse)
- *
- * Modes:
- *   - 'emoji'      : Color-matched emoji mosaic; cell size shrinks with similarity (0..1)
- *                    until the crisp original painting reveals cleanly.
- *   - 'distortion' : Interactive liquid pixel distortion responding to mouse / person position.
- *   - 'combined'   : Emoji mosaic whose cells ripple & displace around the viewer's position.
- *   - 'none'       : Crisp original painting.
- */
+// Kunstengine met p5.js
 
 import { rgbToEmoji, scoreToCellSize, scoreToSharpBlend } from './emoji-palette.js';
 
@@ -22,11 +8,8 @@ export function toProxiedImageUrl(rawUrl) {
   return `/api/image-proxy?url=${encodeURIComponent(rawUrl)}`;
 }
 
-/**
- * Drawing an emoji as text is slow: a fine raster on a full HD screen has 20,000 of them.
- * So each emoji is drawn once per cell size, and after that copied as a small image.
- */
-const spriteCache = new Map(); // cell size -> Map(emoji -> canvas)
+// Emoji vooraf tekenen
+const spriteCache = new Map();
 
 function getEmojiSprite(emoji, cellSize) {
   let sprites = spriteCache.get(cellSize);
@@ -36,7 +19,7 @@ function getEmojiSprite(emoji, cellSize) {
   }
   let sprite = sprites.get(emoji);
   if (!sprite) {
-    const size = Math.ceil(cellSize * 1.3); // some emoji are wider than their font size
+    const size = Math.ceil(cellSize * 1.3);
     sprite = document.createElement('canvas');
     sprite.width = size;
     sprite.height = size;
@@ -50,9 +33,7 @@ function getEmojiSprite(emoji, cellSize) {
   return sprite;
 }
 
-/**
- * Create a p5.js generative art sketch inside `containerEl`.
- */
+// Sketch
 export function createPaintingArtSketch(containerEl, initialOpts = {}) {
   const state = {
     width: initialOpts.width || containerEl.clientWidth || 720,
@@ -60,7 +41,7 @@ export function createPaintingArtSketch(containerEl, initialOpts = {}) {
     mode: initialOpts.mode || 'emoji',
     targetSimilarity: initialOpts.similarity ?? 0.35,
     currentSimilarity: initialOpts.similarity ?? 0.35,
-    manualCellSize: initialOpts.manualCellSize || null, // null = driven by similarity
+    manualCellSize: initialOpts.manualCellSize || null,
     distortionStrength: initialOpts.distortionStrength ?? 1.0,
     focusX: 0.5,
     focusY: 0.5,
@@ -78,20 +59,19 @@ export function createPaintingArtSketch(containerEl, initialOpts = {}) {
 
   let p5Instance = null;
   let sourceImg = null;
-  let sampleGfx = null;      // Small offscreen buffer for ultra-fast pixel sampling (200x200)
-  let distortGfx = null;     // Medium offscreen buffer for 60 FPS pixel distortion (260x260)
-  let distortOut = null;     // p5.Image output for pixel distortion
+  let sampleGfx = null;
+  let distortGfx = null;
+  let distortOut = null;
   let sampleReady = false;
   let sampleW = 180;
   let sampleH = 180;
   let distW = 240;
   let distH = 240;
-  let emojiOnly = false;     // True while exporting: hides the sharp painting
-  let tileCanvas = null;     // One pixel per cell: the flat colors behind the emoji
-  let srcDistPixels = null;  // Cached Uint8ClampedArray copy of original pixels for distortion
+  let emojiOnly = false;
+  let tileCanvas = null;
+  let srcDistPixels = null;
 
   function prepareImageBuffers(p, img) {
-    // Compute cover-crop dimensions matching canvas aspect ratio
     const canvasAspect = state.width / state.height;
     const imgAspect = img.width / img.height;
     let sx = 0, sy = 0, sw = img.width, sh = img.height;
@@ -103,7 +83,6 @@ export function createPaintingArtSketch(containerEl, initialOpts = {}) {
       sy = (img.height - sh) / 2;
     }
 
-    // 1. Sample buffer for emoji mosaic
     sampleW = 160;
     sampleH = Math.max(80, Math.round(sampleW / canvasAspect));
     if (sampleGfx) sampleGfx.remove();
@@ -112,7 +91,6 @@ export function createPaintingArtSketch(containerEl, initialOpts = {}) {
     sampleGfx.image(img, 0, 0, sampleW, sampleH, sx, sy, sw, sh);
     sampleGfx.loadPixels();
 
-    // 2. Distortion buffer for real-time pixel manipulation
     distW = 240;
     distH = Math.max(120, Math.round(distW / canvasAspect));
     if (distortGfx) distortGfx.remove();
@@ -168,7 +146,6 @@ export function createPaintingArtSketch(containerEl, initialOpts = {}) {
   }
 
   function drawEmojiMosaic(p, withDistortion = false) {
-    // On a big screen the cells grow along: same look as on a laptop, and still 30+ fps
     const screenScale = Math.max(1, Math.min(p.width, p.height) / 720);
     const cellSize = state.manualCellSize
       ? Math.max(8, Math.min(56, state.manualCellSize))
@@ -177,7 +154,6 @@ export function createPaintingArtSketch(containerEl, initialOpts = {}) {
     const sharpBlend =
       state.manualCellSize || emojiOnly ? 0 : scoreToSharpBlend(state.currentSimilarity);
 
-    // If similarity is practically 100%, skip emoji drawing for max crispness & FPS
     if (sharpBlend >= 0.99 && !withDistortion) {
       drawCoverImage(p, sourceImg, 255);
       return;
@@ -232,7 +208,6 @@ export function createPaintingArtSketch(containerEl, initialOpts = {}) {
       }
     }
 
-    // Matching color tiles underneath, so there are no dark gaps between the emoji
     tileCtx.putImageData(tiles, 0, 0);
     ctx.save();
     ctx.imageSmoothingEnabled = false;
@@ -243,7 +218,6 @@ export function createPaintingArtSketch(containerEl, initialOpts = {}) {
       ctx.drawImage(sprite, x - sprite.width / 2, y - sprite.height / 2);
     }
 
-    // Smooth cross-fade into the crisp original painting as pose approaches 100%!
     if (sharpBlend > 0) {
       drawCoverImage(p, sourceImg, Math.round(sharpBlend * 255));
     }
@@ -279,7 +253,6 @@ export function createPaintingArtSketch(containerEl, initialOpts = {}) {
           oy += (dy / d) * ripple + (dx / d) * swirl;
         }
 
-        // Subtle RGB chromatic split near the focus point for painterly glitch aesthetics
         const sxR = Math.min(distW - 1, Math.max(0, Math.round(ox + 1.5 * state.distortionStrength)));
         const sxG = Math.min(distW - 1, Math.max(0, Math.round(ox)));
         const sxB = Math.min(distW - 1, Math.max(0, Math.round(ox - 1.5 * state.distortionStrength)));
@@ -317,7 +290,6 @@ export function createPaintingArtSketch(containerEl, initialOpts = {}) {
     };
 
     p.draw = () => {
-      // Smoothly ease similarity & focus position
       state.currentSimilarity += (state.targetSimilarity - state.currentSimilarity) * 0.14;
 
       if (state.useMouseFocus && p.mouseX >= 0 && p.mouseX <= p.width && p.mouseY >= 0 && p.mouseY <= p.height) {
@@ -392,7 +364,6 @@ export function createPaintingArtSketch(containerEl, initialOpts = {}) {
         p5Instance.saveCanvas(filename, 'png');
       }
     },
-    /** PNG of the emoji version, even when the screen currently shows the sharp painting. */
     getEmojiDataUrl() {
       if (!p5Instance || !sampleReady) return '';
       const p = p5Instance;

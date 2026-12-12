@@ -1,7 +1,4 @@
-/**
- * Generate new ActivityPub keys and print them as one line of base64 for AP_KEYS.
- * The output contains private keys: put it in the settings of your host, never in git.
- */
+// Maakt sleutels voor AP_KEYS. Zet de uitvoer nooit in git.
 
 import { createKeyStore } from '../src/activitypub/crypto.js';
 

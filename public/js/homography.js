@@ -1,9 +1,4 @@
-/**
- * Solve linear system A * x = b using Gaussian elimination with partial pivoting.
- * @param {number[][]} A - n x n matrix
- * @param {number[]} b - length n vector
- * @returns {number[] | null} solution vector x or null if singular
- */
+// Stelsel van vergelijkingen oplossen
 function solveLinearSystem(A, b) {
   const n = b.length;
   const M = A.map((row, i) => [...row, b[i]]);
@@ -41,12 +36,7 @@ function solveLinearSystem(A, b) {
   return M.map((row) => row[n]);
 }
 
-/**
- *
- * @param {Array<{x:number,y:number}>} src 
- * @param {Array<{x:number,y:number}>} dst 
- * @returns {number[] | null} 
- */
+// Homografie berekenen
 export function computeHomography(src, dst) {
   if (src.length !== 4 || dst.length !== 4) return null;
 

@@ -1,22 +1,11 @@
-/**
- * Life Imitates Art — Fetching URLs that strangers give us
- *
- * With Webmention and ActivityPub a visitor can make this server request any URL.
- * Without a check they could reach services on the internal network (SSRF).
- * Both specifications warn about this:
- *   - https://www.w3.org/TR/webmention/#limits-on-get-requests
- *   - https://www.w3.org/TR/activitypub/#security-localhost
- *
- * On a public deployment only public IP addresses are allowed, plus our own site.
- * Locally everything is allowed, otherwise the demos on localhost could not work.
- */
+// Veilig ophalen van adressen die bezoekers doorgeven
 
 import dns from 'node:dns/promises';
 import net from 'node:net';
 import { getConfiguredBaseUrl, isPublicDeployment } from './helpers.js';
 
 const MAX_REDIRECTS = 5;
-const MAX_BYTES = 1024 * 1024; // the Webmention spec suggests reading at most 1 MB
+const MAX_BYTES = 1024 * 1024;
 const TIMEOUT_MS = 12000;
 
 const privateRanges = new net.BlockList();
@@ -36,7 +25,7 @@ for (const [address, prefix] of [
   privateRanges.addSubnet(address, prefix, 'ipv4');
 }
 for (const [address, prefix] of [
-  ['::', 127], // :: and ::1
+  ['::', 127],
   ['64:ff9b::', 96],
   ['fc00::', 7],
   ['fe80::', 10],
@@ -72,7 +61,6 @@ async function assertAllowed(url) {
   }
 }
 
-/** Like fetch(), but checks the address of every redirect before following it. */
 export async function safeFetch(rawUrl, options = {}) {
   let url = new URL(rawUrl);
   let init = { signal: AbortSignal.timeout(TIMEOUT_MS), ...options, redirect: 'manual' };
@@ -86,14 +74,12 @@ export async function safeFetch(rawUrl, options = {}) {
     await res.body?.cancel();
     url = new URL(location, url);
     if (res.status < 307 && init.method && !['GET', 'HEAD'].includes(init.method)) {
-      const { body, ...rest } = init;
-      init = { ...rest, method: 'GET' };
+      init = { ...init, method: 'GET', body: undefined };
     }
   }
   throw new Error('Te veel redirects.');
 }
 
-/** Read at most 1 MB of text, so one huge page cannot fill the memory. */
 export async function readTextLimited(res, maxBytes = MAX_BYTES) {
   if (!res.body) return '';
   const chunks = [];

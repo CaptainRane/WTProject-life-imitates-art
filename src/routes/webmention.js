@@ -1,13 +1,4 @@
-/**
- * Life Imitates Art — W3C Webmention Endpoint, API & Local Microformats2 Demo Sources
- *
- * Implements W3C Webmention Recommendation:
- *  - POST /webmention          : Receive, verify (fetch source + check link), parse Microformats2, store
- *  - GET  /webmentions         : Interactive Webmentions Dashboard (received + sent + tester)
- *  - GET  /api/webmentions     : JSON API for received & sent webmentions
- *  - POST /api/webmentions/send: Manual outgoing Webmention sender (for webmention.rocks & demos)
- *  - GET  /webmention-demo/... : Real Microformats2 h-entry source pages for live local W3C verification demos
- */
+// Routes: Webmention
 
 import { Router } from 'express';
 import { getPostBySlug, getAllPosts } from '../posts/store.js';
@@ -35,10 +26,8 @@ async function resolveValidLocalTarget(targetUrl, baseUrl) {
   const u = new URL(targetUrl);
   const cleanPath = u.pathname.replace(/\/+$/, '') || '/';
 
-  // /blog/x on another website is not ours
   if (baseUrl && u.host !== new URL(baseUrl).host) return { valid: false, targetPath: targetUrl };
 
-  // Blog post target: /blog/:slug
   const blogMatch = cleanPath.match(/^\/blog\/([^/]+)$/);
   if (blogMatch) {
     const post = await getPostBySlug(blogMatch[1]);
@@ -47,7 +36,6 @@ async function resolveValidLocalTarget(targetUrl, baseUrl) {
     }
   }
 
-  // Painting target: /paintings/:id
   const paintMatch = cleanPath.match(/^\/paintings\/([^/]+)$/);
   if (paintMatch) {
     const painting = knowledgeGraph.getPaintingById(paintMatch[1]);
@@ -59,10 +47,8 @@ async function resolveValidLocalTarget(targetUrl, baseUrl) {
   return { valid: false, targetPath: cleanPath };
 }
 
-/**
- * Core W3C Webmention receiver logic (exported for clean unit/integration testing).
- */
-export async function processIncomingWebmention(sourceRaw, targetRaw, { baseUrl = '', fetchImpl = safeFetch } = {}) {
+// Ontvangen en controleren
+async function processIncomingWebmention(sourceRaw, targetRaw, { baseUrl = '', fetchImpl = safeFetch } = {}) {
   const source = String(sourceRaw || '').trim();
   const target = String(targetRaw || '').trim();
 
@@ -84,7 +70,6 @@ export async function processIncomingWebmention(sourceRaw, targetRaw, { baseUrl 
     };
   }
 
-  // Step 1: Fetch source document per W3C Webmention Section 3.2.2
   let res;
   try {
     res = await fetchImpl(source, {
@@ -100,7 +85,6 @@ export async function processIncomingWebmention(sourceRaw, targetRaw, { baseUrl 
     };
   }
 
-  // W3C Section 3.2.2: 410 Gone or 404 -> delete existing webmention if present
   if (res.status === 410 || res.status === 404) {
     const removed = await deleteReceivedMention(source, localTarget.targetPath);
     return {
@@ -122,7 +106,6 @@ export async function processIncomingWebmention(sourceRaw, targetRaw, { baseUrl 
   const html = await readTextLimited(res);
   const finalSourceUrl = res.url || source;
 
-  // Step 2: Verify source actually links to target
   const linksToTarget = verifySourceLinksTarget(html, finalSourceUrl, target);
   if (!linksToTarget) {
     await deleteReceivedMention(source, localTarget.targetPath);
@@ -132,11 +115,10 @@ export async function processIncomingWebmention(sourceRaw, targetRaw, { baseUrl 
     };
   }
 
-  // Step 3: Parse Microformats2 (h-entry / h-card / u-like-of / u-in-reply-to / u-repost-of)
   const parsed = parseMicroformats2(html, finalSourceUrl, target);
   const { record, action } = await upsertReceivedMention({
     ...parsed,
-    source, // the URL as submitted: updates and deletes are sent for this address
+    source,
     isDemo: new URL(source).pathname.startsWith('/webmention-demo/'),
     target: normalizeUrl(target),
     targetPath: localTarget.targetPath,
@@ -153,14 +135,11 @@ export async function processIncomingWebmention(sourceRaw, targetRaw, { baseUrl 
   };
 }
 
-/**
- * W3C Webmention Endpoint: POST /webmention
- */
+// Endpoint
 webmentionRouter.post('/webmention', async (req, res) => {
   const { source, target } = req.body || {};
   const result = await processIncomingWebmention(source, target, { baseUrl: getBaseUrl(req) });
 
-  // If submitted from an HTML form expecting HTML, redirect back nicely with status
   const accept = req.headers.accept || '';
   if (accept.includes('text/html') && !accept.includes('application/json') && req.body?.redirect) {
     const param = result.status < 300 ? 'wm=ok' : `wm_err=${encodeURIComponent(result.body.error || 'Fout')}`;
@@ -174,9 +153,7 @@ webmentionRouter.get('/webmention', (_req, res) => {
   res.redirect('/webmentions');
 });
 
-/**
- * Webmentions JSON API
- */
+// API
 webmentionRouter.get('/api/webmentions', async (req, res, next) => {
   try {
     const target = String(req.query.target || '').trim();
@@ -193,9 +170,6 @@ webmentionRouter.get('/api/webmentions', async (req, res, next) => {
   }
 });
 
-/**
- * Manual Outgoing Webmention Sender API (useful for testing against webmention.rocks!)
- */
 webmentionRouter.post('/api/webmentions/send', requireAdmin, async (req, res) => {
   const { source, target } = req.body || {};
   if (!isHttpUrl(source) || !isHttpUrl(target)) {
@@ -205,9 +179,7 @@ webmentionRouter.post('/api/webmentions/send', requireAdmin, async (req, res) =>
   return res.status(result.ok ? 200 : 422).json(result);
 });
 
-/**
- * Webmentions Dashboard Page (/webmentions)
- */
+// Dashboard
 webmentionRouter.get('/webmentions', async (req, res, next) => {
   try {
     const baseUrl = getBaseUrl(req);
@@ -230,13 +202,7 @@ webmentionRouter.get('/webmentions', async (req, res, next) => {
   }
 });
 
-/**
- * Built-in Real Microformats2 Demo Source Pages (/webmention-demo/:type/:slug)
- *
- * Serves genuine semantic HTML5 + Microformats2 (h-entry, h-card, u-in-reply-to,
- * u-like-of, u-repost-of) linking to /blog/:slug so Julian can demonstrate 100%
- * authentic W3C HTTP fetch + link verification + Microformats2 parsing locally!
- */
+// Testpagina's
 const DEMO_TEMPLATES = {
   reply: {
     author: 'Lotte Peeters',

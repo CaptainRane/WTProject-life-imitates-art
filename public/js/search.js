@@ -1,6 +1,4 @@
-/**
- * Life Imitates Art — Progressive Multilingual Search (Wikidata + pose-dataset.ttl)
- */
+// Zoeker
 
 import { escapeHtml } from './client-utils.js';
 
@@ -91,7 +89,6 @@ async function runLiveSearch() {
     timingEl.textContent = `${data.elapsedMs} ms`;
     sparqlCode.textContent = data.sparqlQuery;
 
-    // Narrowing funnel
     let funnelHtml = `<span class="scope-pill total"><strong>${data.totalInGraph}</strong> in Wikidata-graaf</span>`;
     if (data.totalAfterFacets !== data.totalInGraph) {
       funnelHtml += `<span class="scope-arrow">→</span><span class="scope-pill">Filters: <strong>${data.totalAfterFacets}</strong></span>`;

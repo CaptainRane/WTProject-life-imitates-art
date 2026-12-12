@@ -13,7 +13,7 @@
       </p>
     </div>
 
-    <!-- Progressive Description Search Box -->
+    <!-- Zoeker -->
     <div class="search-panel">
       <label for="description-input" class="sr-only">Beschrijf een schilderij</label>
       <div class="search-input-row">
@@ -37,7 +37,7 @@
         <button type="button" class="chip-example" data-q="rembrandt">rembrandt</button>
       </div>
 
-      <!-- Linked Data Facets (pose-dataset.ttl + Wikidata collections) -->
+      <!-- Filters -->
       <div class="facets-grid">
         <div class="facet-group">
           <label for="facet-pose">Pose (<span class="mono">lia:hasPose</span>)</label>
@@ -84,7 +84,7 @@
         </div>
       </div>
 
-      <!-- Live Narrowing Scope Bar -->
+      <!-- Aantal resultaten -->
       <div class="scope-bar" id="scope-bar">
         <div class="scope-funnel" id="scope-funnel">
           <span class="scope-pill total"><strong><%= initialSearch.totalInGraph %></strong> in Wikidata-graaf</span>
@@ -116,7 +116,7 @@
       </div>
     </div>
 
-    <!-- Stats Strip -->
+    <!-- Cijfers -->
     <div class="stats-strip">
       <div class="stat-card">
         <strong><%= stats.totalPaintings %></strong>
@@ -142,7 +142,7 @@
   </div>
 </section>
 
-<!-- Gallery Results -->
+<!-- Resultaten -->
 <section class="container section-block">
   <div class="section-header">
     <div>
@@ -198,7 +198,7 @@
     <% }) %>
   </div>
 
-  <!-- Closest matches fallback section -->
+  <!-- Bijna gevonden -->
   <div id="closest-section" class="closest-section <%= initialSearch.closestMatches.length ? '' : 'hidden' %>">
     <div class="section-header">
       <div>

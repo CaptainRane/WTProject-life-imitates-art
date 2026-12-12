@@ -1,18 +1,4 @@
-/**
- * Life Imitates Art — ActivityPub & Fediverse HTTP Endpoints
- *
- *  - GET  /.well-known/webfinger  : RFC 7033 WebFinger discovery
- *  - GET  /ap/actor               : W3C ActivityPub Actor JSON-LD (+ RSA publicKey)
- *  - GET  /ap/outbox              : OrderedCollection of published Create(Note) activities
- *  - GET  /ap/followers           : OrderedCollection of followers
- *  - GET  /ap/following           : OrderedCollection (empty)
- *  - GET  /ap/notes/:id           : One published Note (other servers look it up by its id)
- *  - POST /ap/inbox               : Receives signed Follow (-> Accept), Undo, Create(Note), Delete, Like, Announce
- *  - POST /api/ap/share-emoji     : Shares anonymous p5.js emoji PNG to Fediverse followers
- *  - GET/POST /ap/peers/:name...  : 2 real local ActivityPub test actors (alice & bob) with RSA verification
- *  - POST /api/ap/demo/run-2-accounts : Runs live cryptographic 2-account end-to-end federation test!
- *  - GET  /fediverse              : Fediverse & ActivityPub Dashboard
- */
+// Routes: ActivityPub
 
 import { Router } from 'express';
 import {
@@ -46,9 +32,7 @@ export const activityPubRouter = Router();
 
 const AP_CONTENT_TYPE = 'application/activity+json; charset=utf-8';
 
-/**
- * RFC 7033 WebFinger (Doel 1)
- */
+// WebFinger
 activityPubRouter.get('/.well-known/webfinger', (req, res) => {
   const resource = String(req.query.resource || '').trim();
   if (!resource) {
@@ -64,9 +48,7 @@ activityPubRouter.get('/.well-known/webfinger', (req, res) => {
   return res.json(jrd);
 });
 
-/**
- * Museum Actor Profile JSON-LD (Doel 1)
- */
+// Actor
 activityPubRouter.get('/ap/actor', async (req, res, next) => {
   try {
     const actor = await buildMuseumActor(getEffectiveBaseUrl(req));
@@ -77,9 +59,7 @@ activityPubRouter.get('/ap/actor', async (req, res, next) => {
   }
 });
 
-/**
- * Museum Outbox OrderedCollection (Doel 2 & Doel 3)
- */
+// Outbox
 activityPubRouter.get('/ap/outbox', async (req, res, next) => {
   try {
     const baseUrl = getEffectiveBaseUrl(req);
@@ -97,9 +77,6 @@ activityPubRouter.get('/ap/outbox', async (req, res, next) => {
   }
 });
 
-/**
- * One published Note: JSON-LD for servers, the matching web page for people
- */
 activityPubRouter.get('/ap/notes/:id', async (req, res, next) => {
   try {
     const baseUrl = getEffectiveBaseUrl(req);
@@ -116,9 +93,7 @@ activityPubRouter.get('/ap/notes/:id', async (req, res, next) => {
   }
 });
 
-/**
- * Museum Followers & Following Collections (Doel 2)
- */
+// Volgers
 activityPubRouter.get('/ap/followers', async (req, res, next) => {
   try {
     const baseUrl = getEffectiveBaseUrl(req);
@@ -129,7 +104,6 @@ activityPubRouter.get('/ap/followers', async (req, res, next) => {
       id: `${baseUrl}/ap/followers`,
       type: 'OrderedCollection',
       totalItems: followers.length,
-      // Only the number is public: who follows the museum stays private
     });
   } catch (err) {
     return next(err);
@@ -148,9 +122,7 @@ activityPubRouter.get('/ap/following', (req, res) => {
   });
 });
 
-/**
- * Museum Inbox (Doel 2 & Doel 5) — only accepts activities with a valid HTTP Signature
- */
+// Inbox
 activityPubRouter.post('/ap/inbox', async (req, res, next) => {
   try {
     const baseUrl = getEffectiveBaseUrl(req);
@@ -164,10 +136,7 @@ activityPubRouter.post('/ap/inbox', async (req, res, next) => {
   }
 });
 
-/**
- * Anonymous Emoji-Art Share Endpoint (Doel 4). The browser only ever sends the p5 canvas,
- * and login is required because the server cannot see what a stranger's PNG contains.
- */
+// Emoji-versie delen
 activityPubRouter.post('/api/ap/share-emoji', requireAdmin, async (req, res) => {
   try {
     const baseUrl = getEffectiveBaseUrl(req);
@@ -185,10 +154,7 @@ activityPubRouter.post('/api/ap/share-emoji', requireAdmin, async (req, res) => 
   }
 });
 
-/**
- * 2 local ActivityPub test accounts (/ap/peers/alice & /ap/peers/bob)
- * Each verifies the museum's RSA-SHA256 HTTP Signature on incoming Accept & Create activities!
- */
+// Testaccounts alice en bob
 activityPubRouter.get('/ap/peers/:name', async (req, res, next) => {
   try {
     const name = req.params.name;
@@ -233,10 +199,7 @@ activityPubRouter.post('/ap/peers/:name/inbox', async (req, res, next) => {
   }
 });
 
-/**
- * Interactive 2-Account End-to-End Federation Test Trigger (Doel 5!)
- * Runs real signed Follow -> Accept -> Create Note -> 2 Replies from @alice and @bob.
- */
+// Test met 2 accounts
 activityPubRouter.post('/api/ap/demo/run-2-accounts', requireAdmin, async (req, res, next) => {
   try {
     const baseUrl = getEffectiveBaseUrl(req);
@@ -253,7 +216,6 @@ activityPubRouter.post('/api/ap/demo/run-2-accounts', requireAdmin, async (req, 
 
     const steps = [];
 
-    // Step 1: @alice and @bob send signed Follow activities to /ap/inbox
     for (const peer of ['alice', 'bob']) {
       const followAct = {
         '@context': 'https://www.w3.org/ns/activitystreams',
@@ -271,7 +233,6 @@ activityPubRouter.post('/api/ap/demo/run-2-accounts', requireAdmin, async (req, 
       steps.push({ ok: del.ok, text: `@${peer} → Follow (${del.ok ? 'geaccepteerd + Accept verstuurd' : del.message})` });
     }
 
-    // Step 2: @alice and @bob send signed Create(Note) replies to /ap/inbox
     for (const [peer, text] of [
       ['alice', replyAlice],
       ['bob', replyBob],
@@ -314,9 +275,7 @@ activityPubRouter.post('/api/ap/demo/run-2-accounts', requireAdmin, async (req, 
   }
 });
 
-/**
- * Fediverse & ActivityPub Dashboard (/fediverse)
- */
+// Dashboard
 activityPubRouter.get('/fediverse', async (req, res, next) => {
   try {
     const baseUrl = getEffectiveBaseUrl(req);

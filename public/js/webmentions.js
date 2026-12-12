@@ -1,10 +1,6 @@
-/**
- * Life Imitates Art — Webmention Client Interactions
- *  1. One-click real local W3C verification tests on blog posts (/webmention-demo/...)
- *  2. Manual outgoing Webmention sender on /webmentions
- */
+// Webmentions
 
-// 1. Demo Webmention triggers on /blog/:slug (executes real POST /webmention -> HTTP GET verify -> Microformats2 parse!)
+// Testknoppen bij een blogpost
 const demoStatus = document.getElementById('wm-demo-status');
 document.querySelectorAll('.wm-demo-trigger').forEach((btn) => {
   btn.addEventListener('click', async () => {
@@ -39,7 +35,7 @@ document.querySelectorAll('.wm-demo-trigger').forEach((btn) => {
   });
 });
 
-// 2. Manual Outgoing Sender on /webmentions
+// Zelf versturen
 const sendForm = document.getElementById('wm-send-form');
 const sendSource = document.getElementById('wm-send-source');
 const sendTarget = document.getElementById('wm-send-target');

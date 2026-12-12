@@ -31,7 +31,7 @@ const extraHead = `
     <div class="proj-status-strip">
       <div class="status-pill"><span class="dot" id="model-dot"></span><span id="model-status">MoveNet nog niet gestart (gebruik webcam of simulatie)</span></div>
       <div class="status-metrics mono">
-        <span>Personen: <strong id="metric-persons">1</strong> (<span id="metric-group">één persoon</span>)</span>
+        <span>Personen: <strong id="metric-persons">1</strong> (<span id="metric-group">een persoon</span>)</span>
         <span>·</span>
         <span>FPS: <strong id="metric-fps">—</strong></span>
         <span>·</span>
@@ -43,7 +43,7 @@ const extraHead = `
 
 <section class="container section-block">
   <div class="proj-workspace">
-    <!-- Left Column: Webcam + MoveNet Skeleton + Simulation -->
+    <!-- Webcam -->
     <div class="proj-col">
       <div class="studio-card">
         <div class="studio-card-head">
@@ -76,7 +76,7 @@ const extraHead = `
         </div>
       </div>
 
-      <!-- Simulation Panel for instant testing & demos without 6 people in the room -->
+      <!-- Simulatie -->
       <div class="studio-card">
         <div class="studio-card-head">
           <h2>Simulatie &amp; Snelle Demo-presets</h2>
@@ -88,7 +88,7 @@ const extraHead = `
 
         <div class="preset-chips">
           <button type="button" class="chip-example sim-preset" data-persons="1" data-poses="HandsOnFace">De Schreeuw (1p · handen tegen gezicht)</button>
-          <button type="button" class="chip-example sim-preset" data-persons="6" data-poses="ArmsRaised">De Vrijheid (6p · één arm omhoog)</button>
+          <button type="button" class="chip-example sim-preset" data-persons="6" data-poses="ArmsRaised">De Vrijheid (6p · een arm omhoog)</button>
           <button type="button" class="chip-example sim-preset" data-persons="1" data-poses="BothArmsRaised">De derde mei (beide armen omhoog)</button>
           <button type="button" class="chip-example sim-preset" data-persons="1" data-poses="BackTurned">De wandelaar (1p · rug naar kijker)</button>
           <button type="button" class="chip-example sim-preset" data-persons="6" data-poses="Sitting">Boerenbruiloft (6p · zitten)</button>
@@ -116,7 +116,7 @@ const extraHead = `
       </div>
     </div>
 
-    <!-- Right Column: Live Stage Preview + Overlay Controls + Comunica Top Matches -->
+    <!-- Projectie -->
     <div class="proj-col">
       <div class="studio-card">
         <div class="studio-card-head">
@@ -127,7 +127,6 @@ const extraHead = `
           </div>
         </div>
 
-        <!-- Live mini preview mirroring the exact corner-pinned projector output -->
         <div class="stage-preview-wrap">
           <iframe id="stage-preview-iframe" src="/projection/stage?preview=1" title="Live Projector Preview"></iframe>
         </div>
@@ -169,7 +168,7 @@ const extraHead = `
         <div id="frames-list" class="frames-list"></div>
       </div>
 
-      <!-- Top 5 Comunica Matches -->
+      <!-- Beste matches -->
       <div class="studio-card">
         <div class="studio-card-head">
           <h2>3. Live Comunica SPARQL Matches</h2>
@@ -181,7 +180,7 @@ const extraHead = `
   </div>
 </section>
 
-<!-- Reference Cheat Sheet of the 15 Curated Paintings -->
+<!-- Overzicht van de 15 schilderijen -->
 <section class="container section-block">
   <div class="section-header">
     <div>

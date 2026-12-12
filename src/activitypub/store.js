@@ -1,13 +1,4 @@
-/**
- * Life Imitates Art — ActivityPub Persistence Store
- *
- * Persists:
- *  - data/ap-followers.json  : Accepted Fediverse followers (actorUri, inbox, handle)
- *  - data/ap-outbox.json     : Published ActivityStreams Create activities (blogposts + anonymous emoji shares)
- *  - data/ap-inbox.json      : Verified incoming replies & reactions (displayed anonymously!)
- *  - data/ap-deliveries.json : Outgoing signed HTTP delivery log
- *  - data/ap-peers.json      : Local 2-account peer inbox logs (for live end-to-end tests)
- */
+// ActivityPub: opslag
 
 import { readState, writeState } from '../utils/helpers.js';
 
@@ -20,7 +11,7 @@ const PEERS_PATH = 'ap-peers.json';
 const readJson = readState;
 const writeJson = writeState;
 
-// Followers
+// Volgers
 export async function getFollowers() {
   return readJson(FOLLOWERS_PATH, []);
 }
@@ -45,7 +36,7 @@ export async function removeFollower(actorUri) {
   return next.length !== list.length;
 }
 
-// Outbox (Create activities)
+// Outbox
 export async function getOutboxActivities() {
   const list = await readJson(OUTBOX_PATH, []);
   return list.sort((a, b) => new Date(b.published) - new Date(a.published));
@@ -58,13 +49,12 @@ export async function appendOutboxActivity(activity) {
   return activity;
 }
 
-// Inbox (incoming anonymous replies / reactions)
+// Inbox
 export async function getInboxItems() {
   const list = await readJson(INBOX_PATH, []);
   return list.sort((a, b) => new Date(b.receivedAt) - new Date(a.receivedAt));
 }
 
-/** Mastodon replies to the Note id, other software sometimes to the page URL: accept both. */
 export async function getRepliesForObject(...objectUrls) {
   const clean = (url) => String(url || '').replace(/\/+$/, '');
   const wanted = new Set(objectUrls.map(clean));
@@ -72,7 +62,6 @@ export async function getRepliesForObject(...objectUrls) {
   return all.filter((item) => item.type === 'Reply' && wanted.has(clean(item.inReplyTo)));
 }
 
-/** When someone deletes their message on their own server, it has to disappear here too. */
 export async function removeInboxItem(noteId, pseudonym) {
   const list = await getInboxItems();
   const next = list.filter((item) => !(item.noteId === noteId && item.pseudonym === pseudonym));
@@ -95,7 +84,7 @@ export async function addInboxItem(item) {
   return record;
 }
 
-// Delivery log
+// Verzendlog
 export async function getDeliveries() {
   const list = await readJson(DELIVERIES_PATH, []);
   return list.sort((a, b) => new Date(b.sentAt) - new Date(a.sentAt));
@@ -113,7 +102,7 @@ export async function recordDelivery(entry) {
   return record;
 }
 
-// Local peer inboxes (Alice & Bob) for verifiable 2-account end-to-end federation testing
+// Testaccounts
 export async function getPeerState() {
   return readJson(PEERS_PATH, { alice: [], bob: [] });
 }

@@ -1,15 +1,4 @@
-/**
- * Life Imitates Art — W3C Webmention & Microformats2 HTML Parser
- *
- * Implements:
- *  1. W3C Webmention Section 3.1.2 Endpoint Discovery (HTTP Link header > HTML <link>/<a> in document order)
- *  2. W3C Webmention Section 3.2.2 Source-to-Target link verification
- *  3. Microformats2 (h-entry, h-card, p-author, p-name, e-content, dt-published,
- *     u-in-reply-to, u-like-of, u-repost-of) parsing & mention type classification
- *  4. Outgoing link extraction from blog post text/HTML
- *
- * Pure ES module (zero network calls) — verified with automated unit tests.
- */
+// Webmention: pagina's lezen
 
 import * as cheerio from 'cheerio';
 
@@ -17,7 +6,6 @@ export function normalizeUrl(rawUrl = '') {
   try {
     const u = new URL(rawUrl);
     u.hash = '';
-    // Normalize trailing slash on non-root paths
     if (u.pathname.length > 1 && u.pathname.endsWith('/')) {
       u.pathname = u.pathname.slice(0, -1);
     }
@@ -42,23 +30,17 @@ function hasRelToken(relAttr = '', token = 'webmention') {
     .includes(token.toLowerCase());
 }
 
-/**
- * Parse RFC 8288 HTTP Link header(s) for rel="webmention".
- * Handles multiple links separated by commas, quoted and unquoted rel values,
- * and multi-token rel values like rel="webmention other".
- */
-export function discoverEndpointFromLinkHeader(linkHeader, targetUrl) {
+// Endpoint zoeken
+function discoverEndpointFromLinkHeader(linkHeader, targetUrl) {
   if (!linkHeader) return null;
   const headerStr = Array.isArray(linkHeader) ? linkHeader.join(', ') : String(linkHeader);
 
-  // Split link entries cleanly on commas outside angle brackets and quotes
   const parts = headerStr.match(/<[^>]*>(?:\s*;\s*[^,<>]*)*/g) || [];
   for (const part of parts) {
     const urlMatch = part.match(/^<([^>]*)>/);
     if (!urlMatch) continue;
     const rawHref = urlMatch[1].trim();
 
-    // Extract rel parameter (quoted or unquoted)
     const relQuoted = part.match(/;\s*rel\s*=\s*"([^"]+)"/i);
     const relUnquoted = part.match(/;\s*rel\s*=\s*([^;\s,"]+)/i);
     const relVal = relQuoted ? relQuoted[1] : relUnquoted ? relUnquoted[1] : '';
@@ -70,11 +52,6 @@ export function discoverEndpointFromLinkHeader(linkHeader, targetUrl) {
   return null;
 }
 
-/**
- * W3C Webmention Section 3.1.2 Endpoint Discovery.
- * Priority 1: HTTP Link header.
- * Priority 2: First <link> or <a> in HTML document order with href attr and rel token "webmention".
- */
 export function discoverWebmentionEndpoint({ linkHeader = '', html = '', targetUrl }) {
   const fromHeader = discoverEndpointFromLinkHeader(linkHeader, targetUrl);
   if (fromHeader) {
@@ -93,7 +70,6 @@ export function discoverWebmentionEndpoint({ linkHeader = '', html = '', targetU
     const rel = $(el).attr('rel') || '';
     const href = $(el).attr('href');
     if (href !== undefined && hasRelToken(rel, 'webmention')) {
-      // Note: empty href="" is explicitly valid per W3C spec and resolves to effectiveBase!
       found = resolveAgainst(href, effectiveBase);
       return false;
     }
@@ -120,9 +96,7 @@ function urlsMatchTarget(resolved, normTarget) {
   }
 }
 
-/**
- * Verify that source HTML genuinely contains a hyperlink to targetUrl.
- */
+// Link controleren
 export function verifySourceLinksTarget(html, sourceUrl, targetUrl) {
   if (!html) return false;
   const $ = cheerio.load(html);
@@ -164,10 +138,7 @@ function linksToTarget($, $scope, selector, effectiveBase, normTarget) {
   return hit;
 }
 
-/**
- * Parse Microformats2 (h-entry / h-card) from verified source HTML and classify
- * into 'like', 'repost', 'reply', or 'mention'.
- */
+// Microformats2 lezen
 export function parseMicroformats2(html, sourceUrl, targetUrl) {
   const $ = cheerio.load(html || '');
   const normTarget = normalizeUrl(targetUrl);
@@ -177,7 +148,6 @@ export function parseMicroformats2(html, sourceUrl, targetUrl) {
   const $entry = $('.h-entry').first();
   const $scope = $entry.length ? $entry : $('body');
 
-  // Author (p-author h-card -> p-author -> top-level h-card -> meta author -> hostname)
   const $authorCard = $scope.find('.p-author.h-card, .p-author .h-card').first();
   const $pageCard = $('.h-card').first();
   const $card = $authorCard.length ? $authorCard : $pageCard;
@@ -208,7 +178,6 @@ export function parseMicroformats2(html, sourceUrl, targetUrl) {
     '';
   const authorPhoto = rawPhoto ? resolveAgainst(rawPhoto, effectiveBase) : '';
 
-  // Entry title, content, published date, canonical URL
   const title =
     cleanText($scope.find('.p-name').not('.h-card .p-name').first().text(), 160) ||
     cleanText($('title').first().text(), 160) ||
@@ -229,7 +198,6 @@ export function parseMicroformats2(html, sourceUrl, targetUrl) {
   const rawCanonical = $scope.find('a.u-url').not('.h-card a.u-url').first().attr('href') || '';
   const canonicalUrl = rawCanonical ? resolveAgainst(rawCanonical, effectiveBase) : sourceUrl;
 
-  // Classify Webmention type (Doel 4: onderscheid tussen tekstuele reacties en likes/vermeldingen)
   let type = 'mention';
   if (linksToTarget($, $scope, '.u-like-of', effectiveBase, normTarget)) {
     type = 'like';
@@ -240,7 +208,7 @@ export function parseMicroformats2(html, sourceUrl, targetUrl) {
   }
 
   return {
-    type, // 'reply' | 'like' | 'repost' | 'mention'
+    type,
     source: normalizeUrl(sourceUrl),
     url: canonicalUrl,
     title,
@@ -254,9 +222,7 @@ export function parseMicroformats2(html, sourceUrl, targetUrl) {
   };
 }
 
-/**
- * Extract all unique http(s) URLs from a blog post (inReplyTo + plain-text / HTML body).
- */
+// Links uit een blogpost halen
 export function extractOutgoingLinks({ inReplyTo = '', body = '' } = {}) {
   const urls = new Set();
 
@@ -268,17 +234,14 @@ export function extractOutgoingLinks({ inReplyTo = '', body = '' } = {}) {
         urls.add(u.href);
       }
     } catch {
-      // ignore invalid
     }
   };
 
   if (inReplyTo) addIfValid(inReplyTo);
 
-  // Plain URLs in text
   const textMatches = String(body || '').match(/https?:\/\/[^\s<>"']+/gi) || [];
   for (const m of textMatches) addIfValid(m);
 
-  // Anchor hrefs if HTML is present
   if (body && body.includes('<a')) {
     const $ = cheerio.load(body);
     $('a[href]').each((_i, el) => addIfValid($(el).attr('href')));

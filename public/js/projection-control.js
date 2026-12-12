@@ -1,13 +1,4 @@
-/**
- * Life Imitates Art — Projection Control Studio
- *
- * Orchestrates:
- *  1. Webcam + TensorFlow.js MoveNet MultiPose Lightning (up to 6 people)
- *  2. Live 12-pose classification + crowd counting (pose-classifier.js)
- *  3. Real-time Comunica SPARQL pose matching (/api/poses/match) with temporal hysteresis
- *  4. Multi-frame calibration management (/api/calibration)
- *  5. Zero-latency sync to /projection/stage via BroadcastChannel('lia-projection')
- */
+// Projectie Studio (/projection)
 
 import {
   analyzeScene,
@@ -33,7 +24,7 @@ import {
 const channel = new BroadcastChannel('lia-projection');
 const FRAME_COLORS = PERSON_COLORS;
 
-// DOM references
+// Elementen
 const btnStartCam = document.getElementById('btn-start-cam');
 const btnStopCam = document.getElementById('btn-stop-cam');
 const btnOpenStage = document.getElementById('btn-open-stage');
@@ -71,17 +62,16 @@ const framesList = document.getElementById('frames-list');
 const matchesList = document.getElementById('matches-list');
 const matchQueryInfo = document.getElementById('match-query-info');
 
-// State
+// Toestand
 let detector = null;
 let stream = null;
 let webcamActive = false;
 let rafId = null;
 let calibration = null;
 let latestMatches = [];
-let latestSkeletons = []; // normalized [0..1] skeletons for stage overlay
+let latestSkeletons = [];
 let pinnedPaintingId = null;
 
-// Temporal smoothing & live rotation state
 const smoothPoses = createPoseSmoother(0.42);
 let lastCommittedSignature = '';
 let pendingSignature = '';
@@ -98,9 +88,7 @@ function setStatus(text, state = 'idle') {
   modelDot.className = `dot dot-${state}`;
 }
 
-/**
- * Load calibration from server (falls back to localStorage)
- */
+// Kalibratie
 async function loadCalibration() {
   calibration = await fetchCalibration();
   if (!calibration) return;
@@ -175,11 +163,9 @@ function renderFramesList() {
   });
 }
 
+// Schilderij zoeken
 let matchRequest = 0;
 
-/**
- * Query Comunica SPARQL Pose Matcher (/api/poses/match) with continuous confidences & variety
- */
 async function queryMatches(poses, personCount, confidences = {}, rotate = 0) {
   const request = ++matchRequest;
   const url = buildPoseMatchUrl({ poses, confidences, personCount, rotate });
@@ -188,10 +174,9 @@ async function queryMatches(poses, personCount, confidences = {}, rotate = 0) {
   try {
     const res = await fetch(url);
     const data = await res.json();
-    if (request !== matchRequest) return; // a newer pose was asked in the meantime
-    let matches = data.matches || [];
+    if (request !== matchRequest) return;
+    const matches = data.matches || [];
 
-    // Optional manual pin override for demos
     if (pinnedPaintingId) {
       const idx = matches.findIndex((m) => m.painting.id === pinnedPaintingId);
       if (idx > 0) {
@@ -270,13 +255,11 @@ function broadcastState(sceneMeta = null) {
     skeletons: latestSkeletons,
     focus: computeViewerFocus(latestSkeletons),
     scene: sceneMeta,
-    live: webcamActive, // the stage only shares matches of real visitors, not of the simulation
+    live: webcamActive,
   });
 }
 
-/**
- * Draw smoothed anatomical skeletons + museum viewfinder brackets on the control canvas
- */
+// Skelet tekenen
 function drawCameraFrame(perPerson) {
   const w = canvas.width;
   const h = canvas.height;
@@ -296,7 +279,6 @@ function drawCameraFrame(perPerson) {
   }
   ctx.restore();
 
-  // Slight dark scrim so the viewfinder brackets and skeleton glow pop cleanly
   ctx.fillStyle = 'rgba(10, 9, 8, 0.14)';
   ctx.fillRect(0, 0, w, h);
 
@@ -342,10 +324,7 @@ function drawCameraFrame(perPerson) {
   latestSkeletons = normalizedForStage;
 }
 
-/**
- * Generate a clean synthetic skeleton for simulation mode so Doel 5 (skeleton overlay)
- * can also be demonstrated cleanly without a webcam!
- */
+// Simulatie
 function buildSyntheticSkeletons(poses, personCount) {
   const count = Math.min(personCount, 6);
   const skeletons = [];
@@ -446,9 +425,7 @@ function updateDetectedUI(poses, personCount, groupSize) {
     : '<span class="muted">Geen persoon in beeld</span>';
 }
 
-/**
- * Live TensorFlow.js MoveNet MultiPose inference loop
- */
+// Webcam
 async function detectionLoop() {
   if (!webcamActive || !detector) return;
 
@@ -467,8 +444,6 @@ async function detectionLoop() {
       drawCameraFrame(scene.perPerson);
       updateDetectedUI(scene.poses, scene.personCount, scene.groupSize);
 
-      // Compute continuous live similarity boost from current top pose confidence
-      // so the p5.js emoji mosaic sharpens smoothly as you raise/hold your pose!
       const primaryConf = scene.poses[0] ? scene.confidences[scene.poses[0]] || 0.65 : 0.4;
       channel.postMessage({
         type: 'skeletons',
@@ -478,7 +453,6 @@ async function detectionLoop() {
         scene: { poses: scene.poses, personCount: scene.personCount, groupSize: scene.groupSize },
       });
 
-      // Gentle variety rotation every 10s when standing neutrally so it never feels stuck
       const now = performance.now();
       const isNeutral = scene.poses.length === 0 || scene.poses.every((p) => p === 'Standing' || p === 'CloseUp');
       if (isNeutral && scene.personCount > 0 && now - lastNeutralRotateAt > 10000) {
@@ -487,7 +461,6 @@ async function detectionLoop() {
         lastCommittedSignature = '';
       }
 
-      // Hysteresis: commit a new Comunica pose match once stable for HYSTERESIS_MS
       const signature = `${scene.groupSize}:${scene.poses.join(',')}:${isNeutral ? neutralRotateIdx : 0}`;
       if (signature !== lastCommittedSignature && scene.personCount > 0) {
         if (signature !== pendingSignature) {
@@ -499,7 +472,6 @@ async function detectionLoop() {
         }
       }
 
-      // FPS counter
       fpsFrameCount++;
       if (now - fpsLastTime >= 1000) {
         metricFps.textContent = String(fpsFrameCount);
@@ -578,7 +550,7 @@ function runSimulation() {
   queryMatches(poses, count);
 }
 
-// Event Listeners
+// Knoppen
 btnStartCam?.addEventListener('click', startWebcam);
 btnStopCam?.addEventListener('click', stopWebcam);
 
@@ -678,7 +650,6 @@ document.querySelectorAll('.sim-preset').forEach((btn) => {
   });
 });
 
-// Listen for calibration changes dragged on /projection/stage
 channel.addEventListener('message', (ev) => {
   const msg = ev.data || {};
   if (msg.type === 'stage-ready') {
@@ -690,7 +661,7 @@ channel.addEventListener('message', (ev) => {
   }
 });
 
-// Initialize
+// Start
 await populateCameras();
 await loadCalibration();
 runSimulation();

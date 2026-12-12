@@ -1,6 +1,4 @@
-/**
- * Life Imitates Art — Interactive Comunica SPARQL 1.1 Explorer
- */
+// SPARQL Explorer
 
 import { escapeHtml } from './client-utils.js';
 
@@ -127,5 +125,4 @@ document.querySelectorAll('.preset-btn').forEach((btn) => {
   });
 });
 
-// Auto-run initial local federated preset on load
 executeQuery();

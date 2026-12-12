@@ -1,8 +1,4 @@
-/**
- * Life Imitates Art — Publish a blog post everywhere at once
- * Blog + RDF + RSS, then Webmentions to linked pages, then ActivityPub to followers.
- * Used by both the form (/blog/new) and the API (/api/posts).
- */
+// Blogpost publiceren: RDF, RSS, Webmention en ActivityPub
 
 import { createPost } from './store.js';
 import { sendWebmentionsForPost } from '../webmention/sender.js';

@@ -1,7 +1,4 @@
-/**
- * Life Imitates Art — Shared Server Utilities
- * Centralizes JSON state persistence, HTML escaping, URL validation, and base URL resolution.
- */
+// Hulpfuncties
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -9,21 +6,15 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-/** Files that belong to the repository (Turtle datasets, first blog posts). */
+// Opslag
 export const DATA_DIR = path.resolve(__dirname, '../../data');
 
-/**
- * Files that change while the server runs (new posts, webmentions, followers, calibration).
- * Point STATE_DIR to a persistent disk when the host wipes its filesystem on restart.
- */
 export const STATE_DIR = process.env.STATE_DIR ? path.resolve(process.env.STATE_DIR) : DATA_DIR;
 
-/** Public folder for anonymous emoji PNGs (served at /uploads). */
 export const UPLOADS_DIR = process.env.STATE_DIR
   ? path.join(STATE_DIR, 'uploads')
   : path.resolve(__dirname, '../../public/uploads');
 
-/** Read runtime state; falls back to the version shipped in data/ and then to `fallback`. */
 export async function readState(fileName, fallback = []) {
   for (const dir of new Set([STATE_DIR, DATA_DIR])) {
     let raw;
@@ -38,7 +29,6 @@ export async function readState(fileName, fallback = []) {
   return fallback;
 }
 
-/** Write to a temporary file first, so a crash halfway never leaves a broken JSON file. */
 export async function writeState(fileName, data) {
   await fs.mkdir(STATE_DIR, { recursive: true });
   const target = path.join(STATE_DIR, fileName);
@@ -55,12 +45,11 @@ export function escapeHtml(str = '') {
     .replace(/"/g, '&quot;');
 }
 
-/** JSON that is safe inside a <script> element: "</script>" in the data cannot close the tag. */
+// Tekst en links
 export function jsonForScript(value, indent = 0) {
   return JSON.stringify(value, null, indent).replace(/</g, '\\u003c');
 }
 
-/** Escape a paragraph of plain text and turn the URLs in it into links. */
 export function linkifyParagraph(para = '') {
   return String(para)
     .split(/(https?:\/\/[^\s<>"']+)/gi)
@@ -82,25 +71,20 @@ export function isHttpUrl(str = '') {
   }
 }
 
-/** Configured public URL. Render sets RENDER_EXTERNAL_URL by itself. */
+// Adres van de website
 export function getConfiguredBaseUrl() {
   const url = process.env.PUBLIC_BASE_URL || process.env.RENDER_EXTERNAL_URL || '';
   return url.replace(/\/+$/, '');
 }
 
-/** True when strangers can reach this server: stricter rules apply (login, no private addresses). */
 export function isPublicDeployment() {
   return process.env.NODE_ENV === 'production' || Boolean(getConfiguredBaseUrl());
 }
 
-/**
- * Resolve public base URL consistently across RSS, Webmention, and ActivityPub.
- */
 export function getBaseUrl(req) {
   return getConfiguredBaseUrl() || `${req.protocol}://${req.get('host')}`;
 }
 
-/** Wikimedia and other servers ask automated clients to say who they are. */
 export function userAgent(component = 'Server') {
   const base = getConfiguredBaseUrl();
   return `LifeImitatesArt-${component}/1.0 (${base ? `+${base}/` : 'local development'}) Node.js`;

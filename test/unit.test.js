@@ -20,7 +20,7 @@ import {
 import { applyHomography, computeHomography, cornersToMatrix3d } from '../public/js/homography.js';
 import { EMOJI_PALETTE, rgbToEmoji, scoreToCellSize } from '../public/js/emoji-palette.js';
 
-// --- Text and links ----------------------------------------------------------
+// Tekst en links
 
 test('a URL in a blog post becomes one complete link', () => {
   assert.equal(
@@ -36,7 +36,7 @@ test('HTML in a blog post is shown as text, not executed', () => {
   assert.doesNotMatch(jsonForScript({ t: '</script><script>' }), /<\/script>/);
 });
 
-// --- Login -------------------------------------------------------------------
+// Inloggen
 
 test('the login cookie cannot be forged and expires', (t) => {
   process.env.ADMIN_PASSWORD = 'test-password';
@@ -56,7 +56,7 @@ test('redirects stay on this website', () => {
   }
 });
 
-// --- Fetching unknown addresses ----------------------------------------------
+// Onbekende adressen
 
 test('internal addresses are recognised', () => {
   for (const ip of ['127.0.0.1', '10.1.2.3', '192.168.0.1', '172.20.0.1', '169.254.169.254', '::1', 'fd00::1', '::ffff:127.0.0.1']) {
@@ -76,7 +76,7 @@ test('a public server refuses to fetch internal addresses', async (t) => {
   await assert.rejects(safeFetch('file:///etc/passwd'), /http/);
 });
 
-// --- ActivityPub signatures --------------------------------------------------
+// ActivityPub
 
 test('HTTP Signatures: a real one is accepted, every change is refused', () => {
   const keys = createKeyStore();
@@ -124,7 +124,7 @@ test('a visitor always gets the same pseudonym, without their name in it', async
   assert.match(pseudonym, /^Anonieme bezoeker #\d{3}$/);
 });
 
-// --- Webmention --------------------------------------------------------------
+// Webmention
 
 test('Webmention endpoint discovery: header, HTML, relative and empty addresses', () => {
   const targetUrl = 'https://site.example/post/1';
@@ -169,7 +169,7 @@ test('all links in a post are found for sending Webmentions', () => {
   );
 });
 
-// --- Projection mapping and emoji --------------------------------------------
+// Projectie en emoji
 
 test('corner-pin: the four corners of a painting land exactly on the frame', () => {
   const src = [{ x: 0, y: 0 }, { x: 800, y: 0 }, { x: 800, y: 1000 }, { x: 0, y: 1000 }];

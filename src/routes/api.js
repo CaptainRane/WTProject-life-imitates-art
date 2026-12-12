@@ -1,6 +1,4 @@
-/**
- * Life Imitates Art — Comunica SPARQL, Linked Data & Pose Matching API Routes
- */
+// Routes: API
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -13,10 +11,7 @@ import { DATA_DIR, getBaseUrl, readState, userAgent, writeState } from '../utils
 
 export const apiRouter = Router();
 
-/**
- * Comunica SPARQL query runner (supports local multi-source federation,
- * live Wikidata + pose-dataset federation, and live Design Museum Gent).
- */
+// SPARQL
 async function handleSparql(req, res) {
   const query =
     req.method === 'GET'
@@ -65,9 +60,7 @@ async function handleSparql(req, res) {
 apiRouter.get('/sparql', handleSparql);
 apiRouter.post('/sparql', handleSparql);
 
-/**
- * Progressive multilingual description & facet search
- */
+// Zoeken
 apiRouter.get('/api/search', async (req, res, next) => {
   try {
     const {
@@ -93,10 +86,7 @@ apiRouter.get('/api/search', async (req, res, next) => {
   }
 });
 
-/**
- * Pose + continuous confidence + person-count matcher (used by Projection Mapping & TV Kiosk)
- * Example: GET /api/poses/match?poses=ArmsRaised&conf=ArmsRaised:0.92&persons=1&rotate=0
- */
+// Pose vergelijken
 apiRouter.get('/api/poses/match', async (req, res, next) => {
   try {
     const poses = String(req.query.poses || '')
@@ -125,9 +115,7 @@ apiRouter.get('/api/stats', (_req, res) => {
   res.json(knowledgeGraph.getStats());
 });
 
-/**
- * Projection Mapping Corner-Pin Calibration persistence (data/calibration.json)
- */
+// Kalibratie van de projectie
 const CALIBRATION_FILE = 'calibration.json';
 const DEFAULT_CALIBRATION = {
   version: 1,
@@ -236,9 +224,7 @@ apiRouter.post('/api/calibration/reset', requireAdmin, async (_req, res, next) =
   }
 });
 
-/**
- * Individual Painting Linked Data endpoints (Content Negotiation + explicit extensions)
- */
+// Schilderij als RDF
 apiRouter.get('/paintings/:id.ttl', async (req, res, next) => {
   try {
     const ttl = await knowledgeGraph.serializePaintingTurtle(req.params.id);
@@ -280,9 +266,7 @@ apiRouter.get('/api/paintings/:id', async (req, res, next) => {
   }
 });
 
-/**
- * Published RDF/Turtle files (Linked Data Doel 2: herbruikbaar voor iedereen!)
- */
+// Datasets
 async function serveTurtleFile(filename, res, next) {
   try {
     const ttl = await fs.readFile(path.join(DATA_DIR, filename), 'utf8');
@@ -304,9 +288,7 @@ apiRouter.get('/data/wikidata-paintings.ttl', (_req, res, next) =>
   serveTurtleFile('wikidata-paintings.ttl', res, next)
 );
 
-/**
- * Blog Posts REST API
- */
+// Blogposts
 apiRouter.get('/api/posts', async (_req, res, next) => {
   try {
     res.json(await getAllPosts());
@@ -324,9 +306,7 @@ apiRouter.post('/api/posts', requireAdmin, async (req, res) => {
   }
 });
 
-/**
- * CORS-safe Wikimedia Commons image proxy for p5.js emoji-grid & pixel distortion
- */
+// Afbeeldingen van Wikimedia
 const ALLOWED_IMAGE_HOSTS = new Set(['commons.wikimedia.org', 'upload.wikimedia.org']);
 
 apiRouter.get('/api/image-proxy', async (req, res) => {

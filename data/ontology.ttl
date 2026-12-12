@@ -6,23 +6,19 @@
 @prefix dcterms: <http://purl.org/dc/terms/> .
 @prefix lia:     <http://lifeimitatesart.local/vocab#> .
 
-# ==============================================================================
 # Life Imitates Art — eigen vocabularium (RDF-datamodel)
 #
 # Klein vocabularium dat bestaande Linked Data (Wikidata) aanvult met:
 #   - welke pose(s) de figuren op een schilderij aannemen  (lia:hasPose)
 #   - hoeveel mensen erop staan                            (lia:groupSize)
 # Deze termen worden gebruikt door de zoekfunctie én door de projection mapping.
-# ==============================================================================
 
 lia: a owl:Ontology ;
     rdfs:label "Life Imitates Art vocabularium"@nl , "Life Imitates Art vocabulary"@en ;
     dcterms:creator "Julian Van Deynse" ;
     rdfs:comment "Vult Wikidata-schilderijen aan met poses en groepsgrootte voor een geprojecteerd museum."@nl .
 
-# ------------------------------------------------------------------------------
 # Klassen
-# ------------------------------------------------------------------------------
 
 lia:CuratedPainting a rdfs:Class ;
     rdfs:subClassOf schema:Painting ;
@@ -41,9 +37,7 @@ lia:ArtBlogPost a rdfs:Class ;
     rdfs:subClassOf schema:BlogPosting ;
     rdfs:label "kunstblogpost"@nl , "art blog post"@en .
 
-# ------------------------------------------------------------------------------
 # Eigenschappen
-# ------------------------------------------------------------------------------
 
 lia:hasPose a rdf:Property ;
     rdfs:domain schema:Painting ;
@@ -106,12 +100,10 @@ lia:searchSubject a rdf:Property ;
     rdfs:domain schema:Painting ; rdfs:range xsd:string ;
     rdfs:label "doorzoekbare afgebeelde onderwerpen"@nl , "searchable depicted subjects"@en .
 
-# ------------------------------------------------------------------------------
 # Groepsgroottes
-# ------------------------------------------------------------------------------
 
 lia:Single a lia:GroupSize ;
-    rdfs:label "één persoon"@nl , "single person"@en ;
+    rdfs:label "een persoon"@nl , "single person"@en ;
     lia:minPersons 1 ; lia:maxPersons 1 .
 
 lia:Couple a lia:GroupSize ;
@@ -126,13 +118,11 @@ lia:Crowd a lia:GroupSize ;
     rdfs:label "menigte (6 of meer)"@nl , "crowd"@en ;
     lia:minPersons 6 .
 
-# ------------------------------------------------------------------------------
 # Poses (met detectieregel voor de webcam)
-# ------------------------------------------------------------------------------
 
 lia:ArmsRaised a lia:Pose ;
-    rdfs:label "één arm omhoog"@nl , "one arm raised"@en ;
-    lia:detectionRule "Eén pols duidelijk hoger dan de schouder aan dezelfde kant." .
+    rdfs:label "een arm omhoog"@nl , "one arm raised"@en ;
+    lia:detectionRule "Een pols duidelijk hoger dan de schouder aan dezelfde kant." .
 
 lia:BothArmsRaised a lia:Pose ;
     rdfs:label "beide armen omhoog"@nl , "both arms raised"@en ;
@@ -140,7 +130,7 @@ lia:BothArmsRaised a lia:Pose ;
 
 lia:HandsOnFace a lia:Pose ;
     rdfs:label "handen tegen het gezicht"@nl , "hands on face"@en ;
-    lia:detectionRule "Beide polsen boven de schouders en dicht bij de neus of oren (binnen één schouderbreedte)." .
+    lia:detectionRule "Beide polsen boven de schouders en dicht bij de neus of oren (binnen een schouderbreedte)." .
 
 lia:ArmsOutstretched a lia:Pose ;
     rdfs:label "armen gespreid"@nl , "arms outstretched"@en ;

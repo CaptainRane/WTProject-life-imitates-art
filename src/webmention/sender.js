@@ -1,19 +1,10 @@
-/**
- * Life Imitates Art — W3C Webmention Outgoing Sender & Endpoint Discovery
- *
- * Automatically discovers Webmention endpoints (Link header or HTML <link>/<a>)
- * and sends HTTP POST requests with application/x-www-form-urlencoded (source, target)
- * whenever a blog post links to an external website.
- */
+// Webmention: versturen
 
 import { discoverWebmentionEndpoint, extractOutgoingLinks, normalizeUrl } from './parser.js';
 import { recordSentMention } from './store.js';
 import { readTextLimited, safeFetch } from '../utils/safe-fetch.js';
 import { userAgent } from '../utils/helpers.js';
 
-/**
- * Discover target's Webmention endpoint and dispatch a W3C Webmention POST.
- */
 export async function sendWebmention(sourceUrl, targetUrl) {
   const normSource = normalizeUrl(sourceUrl);
   const normTarget = normalizeUrl(targetUrl);
@@ -34,7 +25,6 @@ export async function sendWebmention(sourceUrl, targetUrl) {
   }
 
   try {
-    // Step 1: Fetch target to discover Webmention endpoint
     const targetRes = await safeFetch(normTarget, {
       headers: {
         'User-Agent': userAgent('Webmention'),
@@ -62,7 +52,6 @@ export async function sendWebmention(sourceUrl, targetUrl) {
     baseResult.endpoint = endpoint;
     baseResult.discoveredVia = via;
 
-    // Step 2: Send W3C Webmention POST (x-www-form-urlencoded)
     const body = new URLSearchParams({
       source: normSource,
       target: normTarget,
@@ -94,9 +83,6 @@ export async function sendWebmention(sourceUrl, targetUrl) {
   }
 }
 
-/**
- * Automatically extract links from a published blog post and send Webmentions to each.
- */
 export async function sendWebmentionsForPost(post, baseUrl) {
   const sourceUrl = `${baseUrl}/blog/${post.slug}`;
   const targets = extractOutgoingLinks({
@@ -106,7 +92,6 @@ export async function sendWebmentionsForPost(post, baseUrl) {
 
   const results = [];
   for (const target of targets) {
-    // Avoid sending to our own static assets or identical URL
     if (normalizeUrl(target) === normalizeUrl(sourceUrl)) continue;
     const res = await sendWebmention(sourceUrl, target);
     results.push(res);

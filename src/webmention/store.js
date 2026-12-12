@@ -1,8 +1,4 @@
-/**
- * Life Imitates Art — Webmention Persistence Store
- * Stores verified incoming Webmentions in data/webmentions.json
- * and outgoing Webmention delivery logs in data/sent-webmentions.json.
- */
+// Webmention: opslag
 
 import { normalizeUrl } from './parser.js';
 import { readState, writeState } from '../utils/helpers.js';
@@ -22,10 +18,7 @@ export async function getAllReceivedMentions() {
   return list.sort((a, b) => new Date(b.receivedAt || b.publishedAt) - new Date(a.receivedAt || a.publishedAt));
 }
 
-/**
- * Returns verified mentions for a target path (e.g. "/blog/de-schreeuw-edvard-munch"),
- * cleanly separated into likes, reposts, replies, and mentions (Doel 4).
- */
+// Ontvangen
 export async function getMentionsForTarget(targetPath) {
   const cleanPath = String(targetPath || '').replace(/\/+$/, '') || '/';
   const all = (await getAllReceivedMentions()).filter((m) => m.targetPath === cleanPath);
@@ -51,9 +44,6 @@ export async function getMentionsForTarget(targetPath) {
   };
 }
 
-/**
- * Insert or update a verified Webmention (deduplicated by source + targetPath).
- */
 export async function upsertReceivedMention(mention) {
   const list = await readJsonArray(RECEIVED_PATH);
   const normSource = normalizeUrl(mention.source);
@@ -84,9 +74,6 @@ export async function upsertReceivedMention(mention) {
   return { record, action };
 }
 
-/**
- * Delete a previously stored Webmention (W3C Section 3.2.2: when source returns 410 or drops the link).
- */
 export async function deleteReceivedMention(sourceUrl, targetPath) {
   const list = await readJsonArray(RECEIVED_PATH);
   const normSource = normalizeUrl(sourceUrl);
@@ -115,7 +102,6 @@ export async function recordSentMention(entry) {
     sentAt: new Date().toISOString(),
   };
   list.unshift(record);
-  // Keep latest 100 logs
   await writeJsonArray(SENT_PATH, list.slice(0, 100));
   return record;
 }

@@ -4,7 +4,6 @@
 @prefix wd:      <http://www.wikidata.org/entity/> .
 @prefix lia:     <http://lifeimitatesart.local/vocab#> .
 
-# ==============================================================================
 # Life Imitates Art — eigen pose-dataset (15 schilderijen)
 #
 # De onderwerpen zijn Wikidata-URI's: ik voeg mijn eigen termen (poses,
@@ -12,7 +11,6 @@
 # afbeelding en afgebeelde onderwerpen komen uit Wikidata zelf.
 # Alle Wikidata-ID's zijn gecontroleerd op 5 december 2026.
 # Licentie: CC0, net als Wikidata.
-# ==============================================================================
 
 <> a schema:Dataset ;
     schema:name "Life Imitates Art pose-dataset"@nl ;
@@ -21,7 +19,7 @@
     schema:license <https://creativecommons.org/publicdomain/zero/1.0/> ;
     dcterms:source <https://www.wikidata.org/> .
 
-# --- Eén persoon --------------------------------------------------------------
+# Een persoon
 
 wd:Q18891156 a lia:CuratedPainting ;
     lia:titleNl "De Schreeuw"@nl ;
@@ -65,7 +63,7 @@ wd:Q1065493 a lia:CuratedPainting ;
     lia:groupSize lia:Single ;
     lia:poseNote "Ophelia ligt op haar rug in het water, met de armen open naar de zijkant."@nl .
 
-# --- Koppel -------------------------------------------------------------------
+# Koppel
 
 wd:Q220859 a lia:CuratedPainting ;
     lia:titleNl "Portret van Giovanni Arnolfini en zijn vrouw"@nl ;
@@ -73,7 +71,7 @@ wd:Q220859 a lia:CuratedPainting ;
     lia:groupSize lia:Couple ;
     lia:poseNote "Een staand koppel; de man heft zijn rechterhand op, de vrouw legt haar hand in de zijne."@nl .
 
-# --- Kleine groep -------------------------------------------------------------
+# Kleine groep
 
 wd:Q19883545 a lia:CuratedPainting ;
     lia:titleNl "De dans (I)"@nl ;
@@ -87,7 +85,7 @@ wd:Q1368055 a lia:CuratedPainting ;
     lia:groupSize lia:SmallGroup ;
     lia:poseNote "Drie vrouwen buigen voorover om aren van het veld te rapen."@nl .
 
-# --- Menigte ------------------------------------------------------------------
+# Menigte
 
 wd:Q29530 a lia:CuratedPainting ;
     lia:titleNl "De Vrijheid leidt het volk"@nl ;

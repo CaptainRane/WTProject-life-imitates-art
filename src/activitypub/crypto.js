@@ -1,19 +1,10 @@
-/**
- * Life Imitates Art — ActivityPub RSA-SHA256 Keys & HTTP Signatures
- *
- * Implements Mastodon-compatible HTTP Signatures (draft-cavage-http-signatures-12)
- * using Node's built-in node:crypto (zero external dependencies):
- *  - Generates & persists 2048-bit RSA keypairs (main museum actor + 2 demo peer actors)
- *  - Signs outgoing POST requests with Digest (SHA-256) + Date + Host + (request-target)
- *  - Verifies incoming HTTP Signatures against a public key PEM
- *  - Generates deterministic anonymous visitor pseudonyms (privacy-preserving!)
- */
+// ActivityPub: sleutels en handtekeningen
 
 import crypto from 'node:crypto';
 import { readState, writeState } from '../utils/helpers.js';
 
 const KEYS_FILE = 'ap-keys.json';
-const MAX_CLOCK_SKEW_MS = 12 * 60 * 60 * 1000; // Mastodon accepts requests up to 12 hours old
+const MAX_CLOCK_SKEW_MS = 12 * 60 * 60 * 1000;
 
 let cachedKeys = null;
 
@@ -35,12 +26,7 @@ export function createKeyStore() {
   };
 }
 
-/**
- * Load or lazily generate RSA keypairs for the museum actor and the 2 local test peers.
- *
- * AP_KEYS (base64 of ap-keys.json) wins over the file. Use it on hosts that wipe their
- * disk: other servers remember our public key, so it must stay the same after a restart.
- */
+// Sleutels laden of aanmaken
 export async function getKeyStore() {
   if (cachedKeys) return cachedKeys;
 
@@ -58,7 +44,7 @@ export async function getKeyStore() {
   return cachedKeys;
 }
 
-export function computeDigest(bodyString) {
+function computeDigest(bodyString) {
   const hash = crypto.createHash('sha256').update(bodyString, 'utf8').digest('base64');
   return `SHA-256=${hash}`;
 }
@@ -73,10 +59,7 @@ export function getPublicKeyFingerprint(publicKeyPem) {
     .join(':');
 }
 
-/**
- * Create Mastodon-compatible RSA-SHA256 HTTP Signature headers.
- * A POST also signs the Digest of its body; a GET has no body.
- */
+// Bericht ondertekenen
 export function buildSignedHeaders({ targetUrl, bodyString, keyId, privateKeyPem, method = 'post' }) {
   const u = new URL(targetUrl);
   const host = u.host;
@@ -110,9 +93,7 @@ export function buildSignedHeaders({ targetUrl, bodyString, keyId, privateKeyPem
   };
 }
 
-/**
- * Parse an HTTP Signature header into key-value pairs.
- */
+// Handtekening controleren
 export function parseSignatureHeader(sigHeader = '') {
   const params = {};
   const regex = /(\w+)="([^"]*)"/g;
@@ -123,9 +104,6 @@ export function parseSignatureHeader(sigHeader = '') {
   return params;
 }
 
-/**
- * Verify an incoming HTTP Signature against a public key PEM.
- */
 export function verifyHttpSignature({ method, pathWithQuery, headers, rawBody, publicKeyPem }) {
   const lowerHeaders = Object.fromEntries(
     Object.entries(headers || {}).map(([k, v]) => [k.toLowerCase(), v])
@@ -138,7 +116,6 @@ export function verifyHttpSignature({ method, pathWithQuery, headers, rawBody, p
     return { valid: false, reason: 'Ongeldige Signature-header' };
   }
 
-  // These parts must be signed, otherwise someone could reuse an old signature on a new message
   const signedHeaders = (params.headers || 'date').toLowerCase().split(/\s+/);
   const missing = ['(request-target)', 'date', 'digest'].filter((h) => !signedHeaders.includes(h));
   if (missing.length) {
@@ -171,11 +148,7 @@ export function verifyHttpSignature({ method, pathWithQuery, headers, rawBody, p
     : { valid: false, reason: 'RSA-SHA256 handtekening verificatie mislukt' };
 }
 
-/**
- * Pseudonym for an ActivityPub account: always the same number for the same account.
- * The number depends on our private key. With a plain hash anyone could hash known
- * account names and look up who wrote a reaction.
- */
+// Pseudoniem voor bezoekers
 export async function anonymizeActor(actorUri = '') {
   const { museum } = await getKeyStore();
   const hash = crypto.createHmac('sha256', museum.privateKey).update(String(actorUri)).digest('hex');

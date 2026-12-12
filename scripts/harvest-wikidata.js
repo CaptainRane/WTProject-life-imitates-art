@@ -1,20 +1,4 @@
-/**
- * Life Imitates Art — Wikidata Linked Open Data Harvester (via Comunica)
- *
- * Uses @comunica/query-sparql (QueryEngine) directly against the existing
- * Wikidata SPARQL endpoint (https://query.wikidata.org/sparql) to fetch:
- *   1. All 15 curated pose paintings defined in data/pose-dataset.ttl
- *   2. 120+ well-known public-domain paintings from major museum collections
- *      (Rijksmuseum, MSK Gent, KMSKA Antwerpen, Mauritshuis, Louvre, Prado,
- *      Musée d'Orsay, National Gallery, Met, Uffizi, Kunsthistorisches Museum)
- *
- * Uses linear O(n) UNION SPARQL CONSTRUCT queries via Comunica (zero Cartesian
- * product) to retrieve NL & EN titles, descriptions, creators, collections,
- * inception years, movements, Wikimedia Commons images, and depicted subjects
- * (wdt:P180, "beeldt af").
- *
- * Writes the resulting RDF graph to data/wikidata-paintings.ttl (valid Turtle).
- */
+// Schilderijen ophalen van Wikidata
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -28,11 +12,7 @@ const DATA_DIR = path.resolve(__dirname, '../data');
 
 const WIKIDATA_ENDPOINT = 'https://query.wikidata.org/sparql';
 
-/**
- * Anyone can edit Wikidata, so a label can be vandalized when we harvest it.
- * On 12 December 2026 the English title of Q311243 contained nonsense text.
- * Remove an entry once it is fixed on Wikidata itself.
- */
+// Vandalisme op Wikidata (12 december 2026): deze labels slaan we over
 const LABEL_CORRECTIONS = {
   'http://www.wikidata.org/entity/Q311243': { en: 'Wanderer above the Sea of Fog' },
 };
@@ -122,10 +102,7 @@ async function runQuadsWithRetry(query, label, retries = 2) {
   }
 }
 
-/**
- * Fetch full RDF metadata for a batch of painting URIs using an O(n) UNION
- * SPARQL CONSTRUCT query via Comunica (avoids OPTIONAL Cartesian blowups).
- */
+// Gegevens van een groep schilderijen
 async function constructBatch(uris, label) {
   const valuesList = uris.map((u) => `<${u}>`).join(' ');
 
@@ -187,7 +164,6 @@ function deduplicateQuads(quads) {
     quads.filter((q) => isLabel(q) && q.object.language !== 'mul').map((q) => q.subject.value)
   );
   for (const q of quads) {
-    // Keep the "mul" label only when there is no Dutch or English one
     if (isLabel(q) && q.object.language === 'mul' && hasOwnLabel.has(q.subject.value)) continue;
     let obj = q.object;
     if (

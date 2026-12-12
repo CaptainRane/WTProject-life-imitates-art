@@ -1,21 +1,10 @@
-/**
- * Life Imitates Art — Smoothed Anatomical Skeleton & Museum Viewfinder Renderer
- *
- * Solves two real-world webcam UX issues:
- *  1. EMA keypoint smoothing removes raw MoveNet jitter so the skeleton glides smoothly.
- *  2. Aspect-ratio-preserving mapping + anatomical head halo, translucent torso fill,
- *     double-stroked glowing bones, and museum corner-bracket framing make the tracked
- *     person immediately clear and legible on both webcam previews and projected paintings.
- */
+// Skelet tekenen
 
 import { SKELETON_EDGES, POSE_LABELS_NL } from './pose-classifier.js';
 
-/**
- * Exponential Moving Average (EMA) smoother for MoveNet MultiPose detections.
- * Tracks people by MoveNet `id` (with graceful cleanup of stale tracks).
- */
+// Bewegingen vloeiend maken
 export function createPoseSmoother(alpha = 0.42) {
-  const tracks = new Map(); // id -> { kpMap: Map<name, {x,y,score}>, lastSeen }
+  const tracks = new Map();
 
   return function smoothPoses(rawPoses = []) {
     const now = performance.now();
@@ -52,7 +41,6 @@ export function createPoseSmoother(alpha = 0.42) {
       out.push({ ...pose, keypoints: smoothedKps });
     }
 
-    // Drop stale tracks older than 800ms
     for (const [k, t] of tracks.entries()) {
       if (now - t.lastSeen > 800) tracks.delete(k);
     }
@@ -61,11 +49,8 @@ export function createPoseSmoother(alpha = 0.42) {
   };
 }
 
-/**
- * Map normalized source camera coords (nx, ny in [0..1]) into destination canvas (dstW x dstH)
- * while preserving the source camera aspect ratio (no squishing or stretching!).
- */
-export function mapAspectContain(nx, ny, srcAspect, dstW, dstH) {
+// Verhoudingen behouden
+function mapAspectContain(nx, ny, srcAspect, dstW, dstH) {
   const dstAspect = dstW / Math.max(dstH, 1);
   let drawW = dstW;
   let drawH = dstH;
@@ -73,12 +58,10 @@ export function mapAspectContain(nx, ny, srcAspect, dstW, dstH) {
   let offY = 0;
 
   if (dstAspect > srcAspect) {
-    // Destination is wider than source camera (e.g. 16:9 TV with 4:3 webcam)
     drawH = dstH;
     drawW = dstH * srcAspect;
     offX = (dstW - drawW) * 0.5;
   } else {
-    // Destination is taller than source camera (e.g. portrait projector frame with 4:3 webcam)
     drawW = dstW;
     drawH = dstW / srcAspect;
     offY = (dstH - drawH) * 0.5;
@@ -98,20 +81,16 @@ function drawCornerBrackets(ctx, x, y, w, h, color, len = 18, lineWidth = 3) {
   ctx.shadowColor = color;
   ctx.shadowBlur = 10;
 
-  // Top-left
   ctx.beginPath();
   ctx.moveTo(x, y + len);
   ctx.lineTo(x, y);
   ctx.lineTo(x + len, y);
-  // Top-right
   ctx.moveTo(x + w - len, y);
   ctx.lineTo(x + w, y);
   ctx.lineTo(x + w, y + len);
-  // Bottom-right
   ctx.moveTo(x + w, y + h - len);
   ctx.lineTo(x + w, y + h);
   ctx.lineTo(x + w - len, y + h);
-  // Bottom-left
   ctx.moveTo(x + len, y + h);
   ctx.lineTo(x, y + h);
   ctx.lineTo(x, y + h - len);
@@ -119,13 +98,7 @@ function drawCornerBrackets(ctx, x, y, w, h, color, len = 18, lineWidth = 3) {
   ctx.restore();
 }
 
-/**
- * Render one tracked person's museum viewfinder frame + glowing anatomical skeleton.
- *
- * @param {CanvasRenderingContext2D} ctx
- * @param {object} skel - { color, keypoints: { name: {x, y} }, label?, confidence?, personNum? }
- * @param {object} opts - { width, height, srcAspect?, showFrame?, showLabel?, boneWidth?, glow? }
- */
+// Persoon
 export function drawAnatomicalSkeleton(ctx, skel, opts = {}) {
   const W = opts.width || ctx.canvas.width;
   const H = opts.height || ctx.canvas.height;
@@ -156,7 +129,7 @@ export function drawAnatomicalSkeleton(ctx, skel, opts = {}) {
 
   ctx.save();
 
-  // 1. Translucent torso fill (makes upright / leaning / reclining posture immediately readable!)
+  // Romp
   if (pts.left_shoulder && pts.right_shoulder && pts.left_hip && pts.right_hip) {
     ctx.fillStyle = color;
     ctx.globalAlpha = 0.16;
@@ -170,7 +143,7 @@ export function drawAnatomicalSkeleton(ctx, skel, opts = {}) {
     ctx.globalAlpha = 1;
   }
 
-  // 2. Anatomical head halo (makes silhouette immediately recognizable as a person!)
+  // Hoofd
   const headCenter = pts.nose || (pts.left_eye && pts.right_eye
     ? { x: (pts.left_eye.x + pts.right_eye.x) / 2, y: (pts.left_eye.y + pts.right_eye.y) / 2 }
     : pts.left_ear && pts.right_ear
@@ -201,10 +174,9 @@ export function drawAnatomicalSkeleton(ctx, skel, opts = {}) {
     ctx.restore();
   }
 
-  // 3. Double-stroked bones (dark contrast casing + glowing vibrant inner bone)
+  // Botten
   const bodyEdges = SKELETON_EDGES.filter(([a, b]) => !a.includes('eye') && !b.includes('eye') && !a.includes('ear') && !b.includes('ear'));
 
-  // Dark contrast outer stroke so skeleton pops even over bright paintings
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
@@ -218,7 +190,6 @@ export function drawAnatomicalSkeleton(ctx, skel, opts = {}) {
   }
   ctx.stroke();
 
-  // Glowing vibrant inner bone
   ctx.strokeStyle = color;
   ctx.shadowColor = color;
   ctx.shadowBlur = glow;
@@ -232,7 +203,7 @@ export function drawAnatomicalSkeleton(ctx, skel, opts = {}) {
   }
   ctx.stroke();
 
-  // 4. Crisp joint rings (highlight wrists slightly larger since arms drive most museum poses!)
+  // Gewrichten
   ctx.shadowBlur = 0;
   for (const [name, pt] of Object.entries(pts)) {
     if (name.includes('eye') || name.includes('ear')) continue;
@@ -247,7 +218,7 @@ export function drawAnatomicalSkeleton(ctx, skel, opts = {}) {
     ctx.stroke();
   }
 
-  // 5. Sleek museum viewfinder corner brackets around the person
+  // Kader
   const pad = Math.max(18, W * 0.03);
   const bx = Math.max(6, minX - pad);
   const by = Math.max(6, minY - pad * 1.35);
@@ -259,7 +230,7 @@ export function drawAnatomicalSkeleton(ctx, skel, opts = {}) {
     drawCornerBrackets(ctx, bx, by, bw, bh, color, bracketLen, Math.max(2.5, boneWidth * 0.65));
   }
 
-  // 6. High-contrast person + pose confidence badge above frame
+  // Label
   if (showLabel && (skel.label || skel.poses?.length)) {
     const poseText =
       skel.label ||

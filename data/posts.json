@@ -2,13 +2,13 @@
   {
     "id": "post-1",
     "slug": "de-vrijheid-leidt-het-volk-delacroix",
-    "title": "De Vrijheid leidt het volk — één arm omhoog voor het hele museum",
+    "title": "De Vrijheid leidt het volk — een arm omhoog voor het hele museum",
     "author": "Julian Van Deynse",
     "publishedAt": "2026-12-05T09:30:00.000Z",
     "paintingId": "Q29530",
     "paintingUri": "http://www.wikidata.org/entity/Q29530",
     "excerpt": "Eugène Delacroix schilderde in 1830 een van de meest herkenbare houdingen uit de kunstgeschiedenis: Marianne die met opgeheven arm de vlag hoog houdt boven een menigte.",
-    "body": "Eugène Delacroix schilderde in 1830 een van de meest herkenbare houdingen uit de kunstgeschiedenis: Marianne die met opgeheven arm de Franse driekleur hoog houdt boven een menigte op de barricaden.\n\nIn Life Imitates Art is dit werk het perfecte voorbeeld van hoe één duidelijke beweging (lia:ArmsRaised) samen met een groep bezoekers (lia:Crowd) meteen tot leven kan komen in een leeg kader op de muur.\n\nDankzij Wikidata (wd:Q29530) kunnen bezoekers het schilderij ook terugvinden door gewoon te beschrijven wat ze zich herinneren: een vrouw, een vlag, rook, een menigte of wapens.",
+    "body": "Eugène Delacroix schilderde in 1830 een van de meest herkenbare houdingen uit de kunstgeschiedenis: Marianne die met opgeheven arm de Franse driekleur hoog houdt boven een menigte op de barricaden.\n\nIn Life Imitates Art is dit werk het perfecte voorbeeld van hoe een duidelijke beweging (lia:ArmsRaised) samen met een groep bezoekers (lia:Crowd) meteen tot leven kan komen in een leeg kader op de muur.\n\nDankzij Wikidata (wd:Q29530) kunnen bezoekers het schilderij ook terugvinden door gewoon te beschrijven wat ze zich herinneren: een vrouw, een vlag, rook, een menigte of wapens.",
     "tags": ["delacroix", "armen-omhoog", "menigte", "romantiek", "pose-dataset"]
   },
   {
@@ -55,7 +55,7 @@
     "publishedAt": "2026-11-25T10:20:00.000Z",
     "paintingId": "Q603751",
     "paintingUri": "http://www.wikidata.org/entity/Q603751",
-    "excerpt": "Pieter Bruegel de Oude zette tientallen gasten rond één lange feesttafel. Zitten en drukte komen hier prachtig samen.",
+    "excerpt": "Pieter Bruegel de Oude zette tientallen gasten rond een lange feesttafel. Zitten en drukte komen hier prachtig samen.",
     "body": "In De boerenbruiloft (ca. 1568) brengt Pieter Bruegel de Oude een hele schuur vol gasten samen aan een lange houten tafel. Overal gebeurt iets: dragers brengen pap binnen, muzikanten spelen op de doedelzak en kinderen likken hun borden uit.\n\nIn onze RDF-dataset combineert wd:Q603751 de groepsgrootte lia:Crowd met de pose lia:Sitting — ideaal wanneer meerdere mensen samen voor de projectie gaan zitten.",
     "tags": ["bruegel", "zitten", "menigte", "renaissance", "pose-dataset"]
   },
@@ -68,7 +68,7 @@
     "paintingId": "Q185372",
     "paintingUri": "http://www.wikidata.org/entity/Q185372",
     "excerpt": "Het bekendste portret uit het Mauritshuis reageert op intimiteit: stap dicht naar de webcam en het museum antwoordt met een close-up.",
-    "body": "Johannes Vermeer heeft genoeg aan een donkere achtergrond, een blauw-gele tulband en één lichtpuntje op een parel om een onvergetelijk beeld te maken.\n\nVoor de installatie testen we hiermee lia:CloseUp: wanneer één bezoeker heel dicht bij het kader en de camera stapt (grote schouderbreedte in beeld), reageert het museum met het Meisje met de parel (wd:Q185372).",
+    "body": "Johannes Vermeer heeft genoeg aan een donkere achtergrond, een blauw-gele tulband en een lichtpuntje op een parel om een onvergetelijk beeld te maken.\n\nVoor de installatie testen we hiermee lia:CloseUp: wanneer een bezoeker heel dicht bij het kader en de camera stapt (grote schouderbreedte in beeld), reageert het museum met het Meisje met de parel (wd:Q185372).",
     "tags": ["vermeer", "close-up", "portret", "mauritshuis", "pose-dataset"]
   }
 ]

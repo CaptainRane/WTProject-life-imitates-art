@@ -1,15 +1,4 @@
-/**
- * Life Imitates Art — W3C ActivityPub Core Federation Service
- *
- * Implements:
- *  - RFC 7033 WebFinger JRD
- *  - ActivityStreams 2.0 + Security v1 Actor JSON-LD (museum + 2 local peer actors)
- *  - Signed outgoing HTTP delivery (RSA-SHA256 HTTP Signatures)
- *  - Automatic Create Note broadcast on new blog posts (Doel 3)
- *  - Anonymous emoji-canvas sharing (NEVER webcam frames!) (Doel 4)
- *  - Inbox processing (Follow -> Accept, Undo, Create Note anonymized, Delete, Like/Announce)
- *  - Only public messages are shown; a direct message to the museum is never stored
- */
+// ActivityPub: berichten maken, versturen en ontvangen
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -37,7 +26,7 @@ import { escapeHtml, getBaseUrl, userAgent, UPLOADS_DIR } from '../utils/helpers
 
 const EMOJI_UPLOAD_DIR = path.join(UPLOADS_DIR, 'emoji-shares');
 
-export const AP_CONTEXT = [
+const AP_CONTEXT = [
   'https://www.w3.org/ns/activitystreams',
   'https://w3id.org/security/v1',
 ];
@@ -122,7 +111,6 @@ export function buildWebFinger(resource, baseUrl) {
     },
   };
 
-  // Also match bare museum@host or actor URL
   let match = known[clean];
   if (!match && (clean === `${baseUrl.toLowerCase()}/ap/actor` || clean === `museum@${host.toLowerCase()}`)) {
     match = known[`acct:museum@${host.toLowerCase()}`];
@@ -139,9 +127,7 @@ export function buildWebFinger(resource, baseUrl) {
   };
 }
 
-/**
- * Sign and POST an ActivityStreams JSON-LD document to a remote/local inbox.
- */
+// Versturen
 export async function deliverSignedActivity({
   activity,
   targetInbox,
@@ -196,10 +182,7 @@ export async function deliverSignedActivity({
   }
 }
 
-/**
- * Look up an actor profile (inbox + public key). The request itself is signed too,
- * because Mastodon servers in "secure mode" refuse anonymous GET requests.
- */
+// Afzender opzoeken en controleren
 async function resolveRemoteActor(actorUri, baseUrl, fetchImpl = safeFetch) {
   for (const peer of ['alice', 'bob']) {
     if (actorUri === `${baseUrl}/ap/peers/${peer}`) return buildPeerActor(peer, baseUrl);
@@ -226,10 +209,6 @@ async function resolveRemoteActor(actorUri, baseUrl, fetchImpl = safeFetch) {
   }
 }
 
-/**
- * Check that an incoming activity really comes from the actor it names.
- * Returns { valid, reason, actor }.
- */
 export async function verifyIncomingActivity(req, baseUrl, fetchImpl = safeFetch) {
   const { actor: rawActor } = req.body || {};
   const actorUri = typeof rawActor === 'string' ? rawActor : rawActor?.id || '';
@@ -255,13 +234,11 @@ export async function verifyIncomingActivity(req, baseUrl, fetchImpl = safeFetch
 
 const asArray = (value) => (Array.isArray(value) ? value : value ? [value] : []);
 
-/** Direct messages and followers-only posts must never appear on the website. */
 export function isPublicActivity(activity) {
   const audience = [activity, activity?.object].flatMap((x) => [...asArray(x?.to), ...asArray(x?.cc)]);
   return audience.some((x) => [PUBLIC_COLLECTION, 'as:Public', 'Public'].includes(x));
 }
 
-/** Only keep replies to this museum and messages that mention it. */
 function concernsMuseum(note, baseUrl) {
   return (
     String(note.inReplyTo || '').startsWith(`${baseUrl}/`) ||
@@ -269,9 +246,7 @@ function concernsMuseum(note, baseUrl) {
   );
 }
 
-/**
- * Broadcast an ActivityStreams Create(Note) to all followers' inboxes.
- */
+// Blogposts delen
 async function broadcastActivityToFollowers(activity, baseUrl, fetchImpl = safeFetch) {
   await appendOutboxActivity(activity);
   const followers = await getFollowers();
@@ -290,10 +265,7 @@ async function broadcastActivityToFollowers(activity, baseUrl, fetchImpl = safeF
   return deliveries;
 }
 
-/**
- * Describe a blog post as Create(Note).
- */
-export function buildBlogActivity(post, baseUrl) {
+function buildBlogActivity(post, baseUrl) {
   const actorId = `${baseUrl}/ap/actor`;
   const postUrl = `${baseUrl}/blog/${post.slug}`;
   const published = post.publishedAt || new Date().toISOString();
@@ -339,19 +311,12 @@ export function buildBlogActivity(post, baseUrl) {
   };
 }
 
-/**
- * Automatically publish a newly created blog post to Fediverse followers (Doel 3).
- */
 export async function publishBlogPostToFediverse(post, baseUrl, fetchImpl = safeFetch) {
   const activity = buildBlogActivity(post, baseUrl);
   const deliveries = await broadcastActivityToFollowers(activity, baseUrl, fetchImpl);
   return { activity, deliveries };
 }
 
-/**
- * Everything the museum has published: stored activities plus the blog posts
- * that were already in data/posts.json before the first start.
- */
 export async function listOutbox(baseUrl) {
   const stored = await getOutboxActivities();
   const known = new Set(stored.map((a) => a.id));
@@ -361,15 +326,12 @@ export async function listOutbox(baseUrl) {
   return [...stored, ...fromPosts].sort((a, b) => new Date(b.published) - new Date(a.published));
 }
 
-/** Other servers look up a Note by its id, for example when someone replies to it. */
 export async function findNote(noteId, baseUrl) {
   const activity = (await listOutbox(baseUrl)).find((a) => a.object?.id === noteId);
   return activity ? { '@context': activity['@context'], ...activity.object } : null;
 }
 
-/**
- * Publish an ANONYMOUS p5.js emoji snapshot to the Fediverse — NEVER a webcam image! (Doel 4).
- */
+// Emoji-versie delen
 export async function publishEmojiShareToFediverse(
   { paintingId = 'unknown', paintingTitle = 'Een schilderij', poses = [], personCount = 1, similarity = 0.9, imageDataUrl = '' },
   baseUrl,
@@ -400,7 +362,6 @@ export async function publishEmojiShareToFediverse(
   const hasPose = Array.isArray(poses) && poses.length > 0;
   const personsText = Number(personCount) > 1 ? `met ${personCount} bezoekers` : 'door een anonieme bezoeker';
 
-  // Shared from the art studio there is no visitor and no pose, so do not claim one
   const sentence = hasPose
     ? `werd net nagedaan ${personsText}${escapeHtml(poseText)} met <strong>${pct}% overeenkomst</strong>`
     : 'kreeg net een emoji-versie in het museum';
@@ -443,9 +404,7 @@ export async function publishEmojiShareToFediverse(
   return { activity, imageUrl, deliveries };
 }
 
-/**
- * Process an incoming ActivityPub activity at POST /ap/inbox (Doel 2 & Doel 5).
- */
+// Inbox verwerken
 export async function processInboxActivity(activity, { baseUrl, actor = null, fetchImpl = safeFetch }) {
   if (!activity || typeof activity !== 'object' || !activity.type) {
     return { status: 400, body: { error: 'Ongeldige ActivityStreams JSON-LD activiteit.' } };
@@ -459,7 +418,6 @@ export async function processInboxActivity(activity, { baseUrl, actor = null, fe
   const type = activity.type;
   const museumActorId = `${baseUrl}/ap/actor`;
 
-  // 1. Follow -> store follower + reply with signed Accept!
   if (type === 'Follow') {
     const followed = typeof activity.object === 'string' ? activity.object : activity.object?.id;
     if (followed !== museumActorId) {
@@ -512,13 +470,11 @@ export async function processInboxActivity(activity, { baseUrl, actor = null, fe
     };
   }
 
-  // 2. Undo(Follow) -> remove follower
   if (type === 'Undo' && activity.object?.type === 'Follow') {
     const removed = await removeFollower(actorUri);
     return { status: 200, body: { status: removed ? 'unfollowed' : 'ignored' } };
   }
 
-  // 3. Create(Note) -> anonymize sender & display on site! (Doel 5)
   if (type === 'Create') {
     const note = activity.object || {};
     if (!isPublicActivity(activity) || !concernsMuseum(note, baseUrl)) {
@@ -549,14 +505,12 @@ export async function processInboxActivity(activity, { baseUrl, actor = null, fe
     };
   }
 
-  // 4. Delete -> remove the reply here as well
   if (type === 'Delete') {
     const noteId = typeof activity.object === 'string' ? activity.object : activity.object?.id || '';
     const removed = await removeInboxItem(noteId, await anonymizeActor(actorUri));
     return { status: 200, body: { status: removed ? 'deleted' : 'ignored' } };
   }
 
-  // 5. Like / Announce -> anonymize & log
   if (type === 'Like' || type === 'Announce') {
     const saved = await addInboxItem({
       type,

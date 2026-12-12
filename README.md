@@ -7,7 +7,7 @@
 > **Persoonlijk Web Technology-project door Julian Van Deynse (Odisee Hogeschool)**  
 > Een virtueel en geprojecteerd museum waarin bezoekers schilderijen letterlijk nadoen met hun lichaam, kunstwerken op beschrijving opzoeken via Linked Open Data, en gedecentraliseerd interageren via RSS, Webmention en ActivityPub.
 
-**Live demo:** `https://<jouw-deploy-url>.onrender.com` *(vul hier je publieke deploy-URL in zodra je live staat)*  
+**Live demo:** [wtproject.julianvandeynse.ikdoeict.be](https://wtproject.julianvandeynse.ikdoeict.be/)  
 **Uitleg en bronnen:** [docs/uitleg-en-bronnen.md](docs/uitleg-en-bronnen.md) (waarom alles zo werkt, stand per doelstelling)
 
 ---
@@ -17,11 +17,11 @@
 Op een muur hangen lege schilderijkaders (of een scherm/TV in de gang met een continue webcam).
 
 1. **Je neemt een pose aan, en het museum antwoordt.**  
-   Steek je één arm omhoog? Dan verschijnt *Napoleon steekt de Alpen over* — of *De Vrijheid leidt het volk* als je met een groep staat. Steek je beide armen hoog in de lucht? Dan krijg je *De derde mei 1808* van Goya. Zet je je handen tegen je wangen? *De Schreeuw* van Munch. Draai je je rug naar de camera? *De wandelaar boven de nevelzee* van Friedrich.
+   Steek je een arm omhoog? Dan verschijnt *Napoleon steekt de Alpen over* — of *De Vrijheid leidt het volk* als je met een groep staat. Steek je beide armen hoog in de lucht? Dan krijg je *De derde mei 1808* van Goya. Zet je je handen tegen je wangen? *De Schreeuw* van Munch. Draai je je rug naar de camera? *De wandelaar boven de nevelzee* van Friedrich.
 2. **Hoe beter je pose, hoe scherper het schilderij.**  
    Het kunstwerk begint als een kleur-gematched **p5.js emoji-raster**. Naarmate je pose dichter bij 100% overeenkomst komt, worden de cellen kleiner tot het echte schilderij scherp zichtbaar is.
-3. **Eén virtueel én gedecentraliseerd museum.**  
-   Op de website zoek je door **152 schilderijen uit Wikidata** op beschrijving in het Nederlands of Engels, lees en schrijf je kunstblogposts met **RSS 2.0**, ontvang en verstuur je **Webmentions**, en deelt het museum nieuwe posts én **anonieme emoji-versies** (nooit camerabeelden) op de Fediverse via **ActivityPub**.
+3. **Een virtueel en gedecentraliseerd museum.**  
+   Op de website zoek je door **152 schilderijen uit Wikidata** op beschrijving in het Nederlands of Engels, lees en schrijf je kunstblogposts met **RSS 2.0**, ontvang en verstuur je **Webmentions**, en deelt het museum nieuwe posts en **anonieme emoji-versies** (nooit camerabeelden) op de Fediverse via **ActivityPub**.
 
 ---
 
@@ -61,7 +61,7 @@ Dit is de herwerkte versie na de feedback van de docent:
 - **Eigen gepubliceerde RDF-dataset & ontologie**: [data/ontology.ttl](data/ontology.ttl) (`lia:hasPose`, `lia:groupSize`, 12 poses + detectieregels) en [data/pose-dataset.ttl](data/pose-dataset.ttl) (15 gecontroleerde Wikidata-URI's, CC0) zijn publiek opvraagbaar op `/data/pose-dataset.ttl` en `/data/ontology.ttl`.
 - **Content Negotiation & JSON-LD**: elke schilderijpagina (`/paintings/Q29530`) bevat ingebedde `application/ld+json`, ondersteunt `Accept: text/turtle` / `application/ld+json`, en biedt directe `.ttl` en `.jsonld` downloads.
 - **Progressieve beschrijvingszoeker** (`/`): typ losse woorden in het Nederlands of Engels (bv. `vlag menigte`, `meisje parel`) en zie het aantal resultaten woord per woord kleiner worden. Past niets precies, dan zie je de werken die er het *dichtst bij aanleunen*. De SPARQL-query die je onder de zoekbalk ziet, is ook echt de query die Comunica uitvoert.
-- **Comunica SPARQL Explorer** (`/sparql-explorer`): gefedereerde queries over Wikidata-snapshot + `pose-dataset.ttl` + `ontology.ttl`, én ondersteuning voor **live federatie** tegen `https://query.wikidata.org/sparql` en **Design Museum Gent** (`https://stad.gent/sparql`).
+- **Comunica SPARQL Explorer** (`/sparql-explorer`): gefedereerde queries over Wikidata-snapshot + `pose-dataset.ttl` + `ontology.ttl`, en ondersteuning voor **live federatie** tegen `https://query.wikidata.org/sparql` en **Design Museum Gent** (`https://stad.gent/sparql`).
 
 ### 2. RSS — *Average*
 - Geldige **RSS 2.0 XML-feed** (`/rss.xml`, `/feed.xml`) met de 10 meest recente schilderij-blogposts, `atom:link` self-referentie, `dc:creator`, categorieën en **Media RSS** thumbnails (`<media:thumbnail>` & `<media:content>`).
@@ -72,8 +72,8 @@ Dit is de herwerkte versie na de feedback van de docent:
 ### 3. Interactive Projection Mapping — *Expert*
 - **Webcam + TensorFlow.js MoveNet MultiPose** (`/projection`): herkent tot **6 personen** tegelijk, telt bezoekers (`Single`, `Couple`, `SmallGroup`, `Crowd`) en classificeert **12 poses** met continue vertrouwensscores (`0–1`) in [public/js/pose-classifier.js](public/js/pose-classifier.js).
 - **Vloeiende anatomische skelet-overlay** ([public/js/skeleton-renderer.js](public/js/skeleton-renderer.js)): EMA keypoint smoothing tegen trillingen, aspect-ratio-behoud, hoofd-halo, rompvulling en museum-zoekkaders.
-- **Live Comunica pose-matching**: `GET /api/poses/match` koppelt poses + groepsgrootte aan `pose-dataset.ttl` met een score tussen `0` en `1` (inclusief 9 één-klik simulatie-presets om ook zonder webcam of groep te testen).
-- **Corner-pin kalibratie voor meerdere kaders op één projector** (`/projection/stage`): puur zwart (`#000`) fullscreen venster met exacte 2D projectieve homografie (`matrix3d(...)` in [public/js/homography.js](public/js/homography.js)), standaard 2 kaders (uitbreidbaar tot 6), versleepbare hoekpunten (`C`), pixel-fijnstelling met pijltjestoetsen, realtime sync via `BroadcastChannel` en persistente opslag in `data/calibration.json` (`GET/PUT /api/calibration`).
+- **Live Comunica pose-matching**: `GET /api/poses/match` koppelt poses + groepsgrootte aan `pose-dataset.ttl` met een score tussen `0` en `1` (inclusief 9 een-klik simulatie-presets om ook zonder webcam of groep te testen).
+- **Corner-pin kalibratie voor meerdere kaders op een projector** (`/projection/stage`): puur zwart (`#000`) fullscreen venster met exacte 2D projectieve homografie (`matrix3d(...)` in [public/js/homography.js](public/js/homography.js)), standaard 2 kaders (uitbreidbaar tot 6), versleepbare hoekpunten (`C`), pixel-fijnstelling met pijltjestoetsen, realtime sync via `BroadcastChannel` en persistente opslag in `data/calibration.json` (`GET/PUT /api/calibration`).
 - **TV-Gang** (`/kiosk`): links het live webcambeeld met je skelet en de herkende pose, rechts het schilderij dat daar het best bij past. Het schilderij wisselt zodra je een pose ongeveer een halve seconde aanhoudt, en er verschijnt altijd een beste poging. De webcam start vanzelf en verbindt opnieuw na een onderbreking. Is de gang leeg, dan wisselen de schilderijen vanzelf. Toetsen: `P` (camera of enkel skelet) en `F` (volledig scherm).
 
 ### 4. Interactive Generative Art (p5.js) — *Skilled*
@@ -91,7 +91,7 @@ Dit is de herwerkte versie na de feedback van de docent:
 ### 6. ActivityPub — *Skilled*
 - **WebFinger & Actor JSON-LD**: `GET /.well-known/webfinger?resource=acct:museum@<host>` en `GET /ap/actor` met automatisch gegenereerd RSA-2048 sleutelpaar (`data/ap-keys.json`, uitgesloten van git).
 - **Inbox, Outbox & RSA-SHA256 HTTP Signatures**: `Follow` → ondertekende `Accept`, en verder `Undo`, `Create Note`, `Delete`, `Like` en `Announce` ([src/activitypub/crypto.js](src/activitypub/crypto.js)). Berichten zonder geldige handtekening krijgen `401`.
-- **Automatische publicatie & anonieme emoji-shares**: nieuwe blogposts én geslaagde poses vanuit `/art` of `/kiosk` (`POST /api/ap/share-emoji`, enkel als je in die browser bent ingelogd; de browser maakt daarvoor een emoji-versie van het schilderij en stuurt nooit het camerabeeld) worden ondertekend uitgestuurd naar alle volgers.
+- **Automatische publicatie & anonieme emoji-shares**: nieuwe blogposts en geslaagde poses vanuit `/art` of `/kiosk` (`POST /api/ap/share-emoji`, enkel als je in die browser bent ingelogd; de browser maakt daarvoor een emoji-versie van het schilderij en stuurt nooit het camerabeeld) worden ondertekend uitgestuurd naar alle volgers.
 - **Test met 2 accounts & anonieme reacties** (`/fediverse`): twee testaccounts op deze server zelf (`/ap/peers/alice` en `/ap/peers/bob`, elk met een eigen sleutelpaar en inbox) doorlopen `Follow → Accept → Create Note` met echte handtekeningen. Reacties verschijnen als `Anonieme bezoeker #...`.
 - **Zelf testen met Mastodon**: zoek op Mastodon naar `@museum@<je-domein>`, volg het museum en reageer op een bericht. Dat kan enkel als de site op een publiek https-adres staat.
 
@@ -147,7 +147,7 @@ Alles is optioneel als je lokaal werkt. Zie [.env.example](.env.example).
 | `PORT` | Poort van de server (standaard `3000`). |
 | `PUBLIC_BASE_URL` | Publiek https-adres, gebruikt in RSS, Webmention en ActivityPub. Niet nodig op Render: daar gebruikt de server `RENDER_EXTERNAL_URL`. |
 | `ADMIN_PASSWORD` | Wachtwoord voor `/login`. Online kan niemand publiceren, delen of de kalibratie opslaan zolang dit leeg is. Lokaal staat zonder wachtwoord alles open. |
-| `AP_KEYS` | De ActivityPub-sleutels als één regel tekst, gemaakt met `npm run keys`. Nodig op een host die zijn schijf wist bij een herstart. |
+| `AP_KEYS` | De ActivityPub-sleutels als een regel tekst, gemaakt met `npm run keys`. Nodig op een host die zijn schijf wist bij een herstart. |
 | `STATE_DIR` | Map voor posts, reacties en volgers (standaard `data/`). |
 
 > **Geen geheimen in deze repository.** `.env` en `data/ap-keys.json` staan in `.gitignore`. Wachtwoord en sleutels horen enkel in de instellingen van je host.
@@ -165,7 +165,18 @@ Alles is optioneel als je lokaal werkt. Zie [.env.example](.env.example).
 
 ---
 
-## Online deployen (gratis op Render)
+## Online zetten met Plesk
+
+De live versie draait op Plesk met de Node.js Toolkit (Node 24):
+1. Maak een subdomein en kies daar **Node.js** met deze repository als bron.
+2. Zet in *Hosting Settings* de *Document root* op de map `public`, zodat de broncode niet op te vragen is.
+3. Maak naast de map van het subdomein een map `museum-data`.
+4. Vul de variabelen in: `PUBLIC_BASE_URL` (het https-adres), `STATE_DIR` (`../museum-data`) en als *secret* `ADMIN_PASSWORD`.
+5. Klik op **Deploy** en installeer een certificaat van Let's Encrypt. Zonder https werkt de webcam niet.
+
+Na een push naar GitHub volstaat **Redeploy**.
+
+## Alternatief: gratis op Render
 
 Deze repository bevat een kant-en-klare [render.yaml](render.yaml) Blueprint:
 1. Zet deze repository publiek op GitHub.

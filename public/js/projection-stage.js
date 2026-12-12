@@ -1,14 +1,4 @@
-/**
- * Life Imitates Art — Fullscreen Projector Stage (/projection/stage)
- *
- * Pure black (#000) projection output supporting:
- *  - Multiple independent corner-pinned frames via exact 2D projective homography (matrix3d)
- *  - Live p5.js Generative Art per frame (emoji-raster driven by similarity + pixel distortion driven by person position)
- *  - Smooth cross-fade painting transitions + live MoveNet skeleton overlay
- *  - Draggable corner pins + keyboard arrow fine-tuning + alignment grid
- *  - Persistent calibration (localStorage + PUT /api/calibration)
- *  - PNG snapshot export (E key or Studio button)
- */
+// Projectiescherm (/projection/stage)
 
 import { cornersToMatrix3d, denormalizeCorners } from './homography.js';
 import { drawAnatomicalSkeleton } from './skeleton-renderer.js';
@@ -42,7 +32,7 @@ if (isPreview) {
   stageHud.classList.add('hidden');
 }
 
-// State
+// Toestand
 let calibration = null;
 let matches = (window.__INITIAL_CURATED__ || []).map((p) => ({
   painting: p,
@@ -259,10 +249,8 @@ function updateFrameContent() {
     entry.capTitle.textContent = p.title;
     entry.capSub.textContent = `${p.artist} · ${Math.round(entry.currentSimilarity * 100)}% match`;
 
-    // Update p5.js generative art overlay for this frame
     ensureArtSketch(entry, p, artEffect, entry.currentSimilarity);
 
-    // Keep fallback high-res img layers synced (used when artEffect === 'none' or while loading)
     if (entry.currentPaintingId !== p.id) {
       entry.currentPaintingId = p.id;
       const nextSrc = p.image || p.thumb;
@@ -294,7 +282,6 @@ function drawSkeletonOverlays() {
     const entry = frameDomMap.get(frame.id);
     if (!entry) continue;
 
-    // Also keep p5 distortion focus synced with viewer's live body position
     entry.artSketch?.setFocus(viewerFocus.x, viewerFocus.y);
 
     const { skelCtx: c, skelCanvas, currentSimilarity } = entry;
@@ -334,7 +321,7 @@ function exportPrimaryFramePng() {
   }
 }
 
-/** ActivityPub doel 4: a visitor imitates a painting well -> share the emoji version. */
+// Delen op de Fediverse
 let shareTimer = null;
 function scheduleShare(msg) {
   clearTimeout(shareTimer);
@@ -408,7 +395,6 @@ window.addEventListener('resize', applyAllTransforms);
 channel.addEventListener('message', (ev) => {
   const msg = ev.data || {};
   if (msg.type === 'scene') {
-    // While dragging corners here, the studio still sends the previous calibration
     if (msg.calibration && !calibrating) {
       calibration = msg.calibration;
       rebuildFrames();
@@ -429,7 +415,6 @@ channel.addEventListener('message', (ev) => {
     if (Array.isArray(msg.skeletons)) skeletons = msg.skeletons;
     if (msg.focus) viewerFocus = msg.focus;
     if (typeof msg.liveConfidence === 'number' && calibration?.frames) {
-      // Smoothly modulate primary frame emoji sharpness in real time as pose gets stronger!
       const primary = frameDomMap.get(calibration.frames[0]?.id);
       if (primary?.artSketch) {
         const blended = Math.min(1, Math.max(0.2, primary.currentSimilarity * 0.6 + msg.liveConfidence * 0.45));
@@ -449,7 +434,7 @@ channel.addEventListener('message', (ev) => {
   }
 });
 
-// Boot (wait briefly for deferred p5.min.js if needed)
+// Start
 async function boot() {
   let tries = 0;
   while (!window.p5 && tries < 40) {
