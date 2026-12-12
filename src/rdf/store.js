@@ -15,22 +15,17 @@
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { QueryEngine } from '@comunica/query-sparql';
 import { Parser, Store, Writer, DataFactory } from 'n3';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = path.resolve(__dirname, '../../data');
+import { DATA_DIR, readState, userAgent } from '../utils/helpers.js';
+import { safeFetch } from '../utils/safe-fetch.js';
 
 const WIKIDATA_ENDPOINT = 'https://query.wikidata.org/sparql';
 const DMG_ENDPOINT = 'https://stad.gent/sparql';
-const USER_AGENT =
-  'LifeImitatesArt-OdiseeProject/0.2 (Web Technology course; https://github.com/life-imitates-art)';
-
 const uaFetch = (input, init = {}) => {
   const headers = new Headers(init.headers || {});
-  headers.set('User-Agent', USER_AGENT);
-  return fetch(input, { ...init, headers });
+  headers.set('User-Agent', userAgent('Comunica'));
+  return safeFetch(input.url ?? input, { ...init, headers });
 };
 
 export const PREFIXES = `
@@ -45,6 +40,21 @@ PREFIX wdt:     <http://www.wikidata.org/prop/direct/>
 PREFIX lia:     <http://lifeimitatesart.local/vocab#>
 PREFIX post:    <http://lifeimitatesart.local/post/>
 `;
+
+const MAX_SEARCH_WORDS = 12;
+
+const EXPRESSIVE_POSES = new Set([
+  'HandsOnFace',
+  'BothArmsRaised',
+  'ArmsRaised',
+  'ArmsOutstretched',
+  'HandsTogether',
+  'Bending',
+  'Reclining',
+  'Kneeling',
+  'Sitting',
+  'BackTurned',
+]);
 
 const STOP_WORDS = new Set([
   // Dutch
@@ -92,6 +102,7 @@ function escapeSparqlLiteral(str = '') {
     .replace(/\r|\n/g, ' ');
 }
 
+/** Wikimedia only makes thumbnails in fixed widths (..., 500, 960, 1280, ...). */
 function toCommonsSizedUrl(rawUrl, width) {
   if (!rawUrl) return '';
   const httpsUrl = rawUrl.replace(/^http:\/\/commons\.wikimedia\.org\//, 'https://commons.wikimedia.org/');
@@ -121,6 +132,27 @@ function pickLabel(langMap, fallback = '') {
   return langMap.nl || langMap.en || Object.values(langMap)[0] || fallback;
 }
 
+/**
+ * Read a Comunica result stream, optionally with a maximum number of rows and a time limit.
+ * The public /sparql endpoint uses both, so one heavy query cannot block the museum.
+ */
+async function collect(stream, { maxRows = Infinity, timeoutMs = 0 } = {}) {
+  const rows = [];
+  const timer = timeoutMs
+    ? setTimeout(() => stream.destroy(new Error(`Query gestopt na ${timeoutMs / 1000} seconden.`)), timeoutMs)
+    : null;
+  try {
+    for await (const row of stream) {
+      rows.push(row);
+      if (rows.length >= maxRows) break;
+    }
+    return rows;
+  } finally {
+    clearTimeout(timer);
+    stream.destroy();
+  }
+}
+
 async function parseTurtleFile(filePath, baseIRI) {
   const ttl = await fs.readFile(filePath, 'utf8');
   const parser = new Parser({ baseIRI });
@@ -135,6 +167,7 @@ class ComunicaKnowledgeGraph {
     this.poseStore = new Store();
     this.ontologyStore = new Store();
     this.postsStore = new Store();
+    this.searchStore = new Store();    // lia:search* literals, derived from the stores above
 
     this.paintings = [];
     this.paintingsById = new Map();
@@ -145,7 +178,7 @@ class ComunicaKnowledgeGraph {
   }
 
   get localSources() {
-    return [this.wikidataStore, this.poseStore, this.ontologyStore, this.postsStore];
+    return [this.wikidataStore, this.poseStore, this.ontologyStore, this.postsStore, this.searchStore];
   }
 
   async init() {
@@ -170,6 +203,7 @@ class ComunicaKnowledgeGraph {
 
     await this.syncBlogPosts();
     await this._buildIndexesViaComunica();
+    this._buildSearchStore();
     this.loaded = true;
 
     console.log(
@@ -180,16 +214,29 @@ class ComunicaKnowledgeGraph {
 
   async syncBlogPosts() {
     this.postsStore = new Store();
-    const postsPath = path.join(DATA_DIR, 'posts.json');
-    try {
-      const raw = await fs.readFile(postsPath, 'utf8');
-      const posts = JSON.parse(raw);
-      for (const post of posts) {
-        this.addBlogPostTriples(post);
-      }
-    } catch {
-      // No posts yet
+    for (const post of await readState('posts.json', [])) {
+      this.addBlogPostTriples(post);
     }
+  }
+
+  /**
+   * Comunica has no full-text index. Searching through all labels with FILTER(CONTAINS())
+   * takes about a second, so each painting gets four normalized literals to search in:
+   * lower case, without accents, Dutch and English together.
+   */
+  _buildSearchStore() {
+    const { namedNode, literal, quad } = DataFactory;
+    const LIA = 'http://lifeimitatesart.local/vocab#';
+    this.searchStore = new Store(
+      this.paintings.flatMap((p) =>
+        [
+          ['searchText', p.searchCorpus],
+          ['searchTitle', normalizeText(`${p.title} ${p.titleEn}`)],
+          ['searchArtist', normalizeText(p.artists.flatMap((a) => [a.nl, a.en]).filter(Boolean).join(' '))],
+          ['searchSubject', p.depictsCorpus],
+        ].map(([name, text]) => quad(namedNode(p.uri), namedNode(`${LIA}${name}`), literal(text)))
+      )
+    );
   }
 
   addBlogPostTriples(post) {
@@ -221,18 +268,19 @@ class ComunicaKnowledgeGraph {
   /**
    * Execute an arbitrary SPARQL 1.1 query via Comunica.
    * Modes:
-   *   - 'local'    : federated across [wikidataStore, poseStore, ontologyStore, postsStore]
+   *   - 'local'    : federated across [wikidataStore, poseStore, ontologyStore, postsStore, searchStore]
    *   - 'wikidata' : LIVE federated across [https://query.wikidata.org/sparql, poseStore, ontologyStore]
    *   - 'dmg'      : LIVE query against Design Museum Gent (https://stad.gent/sparql)
    */
-  async runSparql(queryString, { mode = 'local' } = {}) {
+  async runSparql(queryString, { mode = 'local', ...limits } = {}) {
     const start = performance.now();
     const trimmed = String(queryString || '').trim();
     const hasPrefixes = /^\s*(PREFIX|BASE)\s+/i.test(trimmed);
     const fullQuery = hasPrefixes ? trimmed : `${PREFIXES}\n${trimmed}`;
 
     let sources;
-    let extraCtx = {};
+    // Also in local mode: a query may contain SERVICE <url>
+    let extraCtx = { fetch: uaFetch };
 
     if (mode === 'wikidata') {
       sources = [
@@ -268,7 +316,7 @@ class ComunicaKnowledgeGraph {
 
     if (cleanForType.startsWith('CONSTRUCT') || cleanForType.startsWith('DESCRIBE')) {
       const quadStream = await this.engine.queryQuads(fullQuery, ctx);
-      const quads = await quadStream.toArray();
+      const quads = await collect(quadStream, limits);
       return {
         type: 'graph',
         triples: quads.map((q) => ({
@@ -284,7 +332,7 @@ class ComunicaKnowledgeGraph {
 
     // SELECT
     const bindingsStream = await this.engine.queryBindings(fullQuery, ctx);
-    const rawRows = await bindingsStream.toArray();
+    const rawRows = await collect(bindingsStream, limits);
     const elapsedMs = Number((performance.now() - start).toFixed(2));
 
     const varSet = new Set();
@@ -451,7 +499,8 @@ class ComunicaKnowledgeGraph {
           p[targetField].set(objUri, { uri: objUri, id: extractQid(objUri), nl: '', en: '' });
         }
         if (row.lbl) {
-          const lang = row.lbl['xml:lang'] || 'en';
+          // "mul" is Wikidata's label for all languages, e.g. the name of a painter
+          const lang = row.lbl['xml:lang'] === 'mul' ? 'en' : row.lbl['xml:lang'] || 'en';
           p[targetField].get(objUri)[lang] = row.lbl.value;
         }
       }
@@ -554,8 +603,8 @@ class ComunicaKnowledgeGraph {
         collections,
         movements,
         year: raw.year || 'Onbekend jaar',
-        image: toCommonsSizedUrl(raw.rawImage, 1200),
-        thumb: toCommonsSizedUrl(raw.rawImage, 480),
+        image: toCommonsSizedUrl(raw.rawImage, 1280),
+        thumb: toCommonsSizedUrl(raw.rawImage, 500),
         rawImage: raw.rawImage,
         depicts,
         isCurated: raw.isCurated,
@@ -621,120 +670,83 @@ class ComunicaKnowledgeGraph {
   }
 
   /**
-   * Progressive multilingual search over Wikidata depicts (wdt:P180), titles,
-   * artists, and Julian's pose-dataset.ttl.
-   * Uses Comunica for structural facet filtering and generates the equivalent
-   * federated SPARQL query so visitors can inspect or run it directly.
+   * Progressive multilingual search (Linked Data doel 4).
+   *
+   * One SPARQL query does the searching and ranking. Per word (?m0, ?m1, ...) it returns
+   * 1 or 0, so the page can show how every extra word narrows the result. Paintings with
+   * all words are exact matches; the others are the closest matches.
+   * The query on the page is the query that ran, so visitors can repeat it on /sparql-explorer.
    */
   async searchPaintings({ q = '', pose = '', groupSize = '', collection = '', curatedOnly = false, limit = 36 } = {}) {
     const start = performance.now();
-    const tokens = tokenizeDescription(q);
+    const tokens = tokenizeDescription(q).slice(0, MAX_SEARCH_WORDS);
+    const max = Number(limit) || 36;
     const onlyCurated = curatedOnly === true || curatedOnly === '1' || curatedOnly === 'true';
+    const localName = (value) => String(value).replace(/[^A-Za-z0-9_]/g, '');
 
-    // Build readable federated SPARQL query (matching Comunica sources: wikidata + pose-dataset)
-    const whereLines = [
-      '  ?painting a schema:Painting ;',
-      '            wdt:P18 ?image .',
-      '  OPTIONAL { ?painting rdfs:label ?title FILTER(LANG(?title) = "nl") }',
-      '  OPTIONAL { ?painting lia:titleNl ?titleNl }',
-      '  OPTIONAL { ?painting wdt:P170/rdfs:label ?artist FILTER(LANG(?artist) = "en") }',
-    ];
-    if (onlyCurated) {
-      whereLines.push('  ?painting a lia:CuratedPainting .');
-    }
-    if (pose) {
-      whereLines.push(`  ?painting lia:hasPose lia:${pose.replace(/[^A-Za-z0-9_]/g, '')} .`);
-    }
-    if (groupSize) {
-      whereLines.push(`  ?painting lia:groupSize lia:${groupSize.replace(/[^A-Za-z0-9_]/g, '')} .`);
-    }
+    const facets = [];
+    if (onlyCurated) facets.push('?painting a lia:CuratedPainting .');
+    if (localName(pose)) facets.push(`?painting lia:hasPose lia:${localName(pose)} .`);
+    if (localName(groupSize)) facets.push(`?painting lia:groupSize lia:${localName(groupSize)} .`);
     if (collection) {
-      whereLines.push(
-        `  ?painting wdt:P195/rdfs:label ?coll .\n  FILTER(CONTAINS(LCASE(?coll), "${escapeSparqlLiteral(collection.toLowerCase())}"))`
+      facets.push(
+        `?painting wdt:P195/rdfs:label ?collectie .`,
+        `FILTER(CONTAINS(LCASE(STR(?collectie)), "${escapeSparqlLiteral(collection.toLowerCase())}"))`
       );
     }
-    tokens.forEach((tok, idx) => {
-      whereLines.push(
-        `  ?painting (rdfs:label|lia:titleNl|lia:poseNote|wdt:P180/rdfs:label|wdt:P170/rdfs:label) ?m${idx} .\n  FILTER(CONTAINS(LCASE(STR(?m${idx})), "${escapeSparqlLiteral(tok)}"))`
-      );
-    });
 
-    const displaySparql = `PREFIX schema: <https://schema.org/>
-PREFIX rdfs:   <http://www.w3.org/2000/01/rdf-schema#>
-PREFIX wdt:    <http://www.wikidata.org/prop/direct/>
-PREFIX lia:    <http://lifeimitatesart.local/vocab#>
+    const facetQuery = ['SELECT DISTINCT ?painting WHERE {', '?painting a schema:Painting .', ...facets]
+      .join('\n  ')
+      .concat('\n}');
 
-SELECT DISTINCT ?painting (COALESCE(?titleNl, ?title) AS ?naam) ?artist ?image
-WHERE {
-${whereLines.join('\n')}
-}
-LIMIT ${Number(limit) || 36}`;
-
-    // If any structural RDF facet is active, execute a live federated Comunica SPARQL query
-    let allowedIds = null;
-    if (onlyCurated || pose || groupSize || collection) {
-      const facetPatterns = ['?painting a schema:Painting .'];
-      if (onlyCurated) facetPatterns.push('?painting a lia:CuratedPainting .');
-      if (pose) facetPatterns.push(`?painting lia:hasPose lia:${pose.replace(/[^A-Za-z0-9_]/g, '')} .`);
-      if (groupSize) facetPatterns.push(`?painting lia:groupSize lia:${groupSize.replace(/[^A-Za-z0-9_]/g, '')} .`);
-      if (collection) {
-        facetPatterns.push(
-          `?painting wdt:P195/rdfs:label ?coll . FILTER(CONTAINS(LCASE(STR(?coll)), "${escapeSparqlLiteral(collection.toLowerCase())}"))`
-        );
-      }
-      const facetRes = await this.runSparql(`SELECT DISTINCT ?painting WHERE { ${facetPatterns.join(' ')} }`);
-      allowedIds = new Set(facetRes.bindings.map((b) => extractQid(b.painting.value)));
+    let pool = this.paintings;
+    if (facets.length > 0) {
+      const { bindings } = await this.runSparql(facetQuery);
+      const allowed = new Set(bindings.map((b) => extractQid(b.painting.value)));
+      pool = this.paintings.filter((p) => allowed.has(p.id));
     }
 
-    const pool = allowedIds
-      ? this.paintings.filter((p) => allowedIds.has(p.id))
-      : this.paintings;
-
-    // Score & rank each painting against descriptive tokens
-    const scored = pool.map((p) => {
-      const matchedTokens = [];
-      let score = 0;
-
-      for (const token of tokens) {
-        if (p.searchCorpus.includes(token)) {
-          matchedTokens.push(token);
-          score += 10;
-          if (normalizeText(p.title).includes(token)) score += 6;
-          if (normalizeText(p.artist).includes(token)) score += 5;
-          if (p.depictsCorpus.includes(token)) score += 5;
-          if (p.isCurated) score += 2;
-        }
-      }
-
-      return {
-        ...p,
-        matchedTokens,
-        matchRatio: tokens.length > 0 ? matchedTokens.length / tokens.length : 1,
-        score,
-      };
-    });
-
-    let exactMatches = scored;
-    let closestMatches = [];
+    let sparqlQuery = facetQuery;
+    let ranked = pool.map((p) => ({ ...p, matchedTokens: [], matchRatio: 1, score: 0 }));
 
     if (tokens.length > 0) {
-      exactMatches = scored
-        .filter((c) => c.matchedTokens.length === tokens.length)
-        .sort((a, b) => b.score - a.score || a.title.localeCompare(b.title, 'nl'));
+      const points = (variable, value) =>
+        tokens.map((t) => `IF(CONTAINS(${variable}, "${escapeSparqlLiteral(t)}"), ${value}, 0)`).join(' + ');
+      sparqlQuery = [
+        `SELECT DISTINCT ?painting ${tokens.map((_, i) => `?m${i}`).join(' ')} ?hits ?score WHERE {`,
+        '?painting lia:searchText ?tekst ;',
+        '          lia:searchTitle ?titel ;',
+        '          lia:searchArtist ?kunstenaar ;',
+        '          lia:searchSubject ?onderwerpen .',
+        ...facets,
+        ...tokens.map((t, i) => `BIND(IF(CONTAINS(?tekst, "${escapeSparqlLiteral(t)}"), 1, 0) AS ?m${i})`),
+        `BIND(${tokens.map((_, i) => `?m${i}`).join(' + ')} AS ?hits)`,
+        'FILTER(?hits > 0)',
+        `BIND(${points('?titel', 6)} + ${points('?kunstenaar', 5)} + ${points('?onderwerpen', 5)} AS ?score)`,
+      ]
+        .join('\n  ')
+        .concat('\n}\nORDER BY DESC(?hits) DESC(?score) ?titel');
 
-      closestMatches = scored
-        .filter((c) => c.matchedTokens.length > 0 && c.matchedTokens.length < tokens.length)
-        .sort((a, b) => b.matchedTokens.length - a.matchedTokens.length || b.score - a.score)
-        .slice(0, 12);
+      const { bindings } = await this.runSparql(sparqlQuery);
+      ranked = bindings.map((row) => {
+        const matchedTokens = tokens.filter((_, i) => row[`m${i}`].value === '1');
+        return {
+          ...this.paintingsById.get(extractQid(row.painting.value)),
+          matchedTokens,
+          matchRatio: matchedTokens.length / tokens.length,
+          score: Number(row.score.value),
+        };
+      });
     }
 
-    // Progressive narrowing funnel (word-by-word)
-    const narrowingSteps = [];
-    let running = scored;
-    for (const token of tokens) {
-      running = running.filter((c) => c.matchedTokens.includes(token));
-      narrowingSteps.push({ token, remaining: running.length });
-    }
+    const exactMatches = ranked.filter((p) => p.matchedTokens.length === tokens.length);
+    const closestMatches = ranked.filter((p) => p.matchedTokens.length < tokens.length).slice(0, 12);
+
+    let running = ranked;
+    const narrowingSteps = tokens.map((token) => {
+      running = running.filter((p) => p.matchedTokens.includes(token));
+      return { token, remaining: running.length };
+    });
 
     return {
       totalInGraph: this.paintings.length,
@@ -743,19 +755,26 @@ LIMIT ${Number(limit) || 36}`;
       closestCount: closestMatches.length,
       tokens,
       narrowingSteps,
-      exactMatches: exactMatches.slice(0, Number(limit) || 36),
+      exactMatches: exactMatches.slice(0, max),
       closestMatches,
-      sparqlQuery: displaySparql,
+      sparqlQuery,
       elapsedMs: Number((performance.now() - start).toFixed(2)),
     };
   }
 
   /**
-   * Match webcam-detected poses + person count against the curated pose-dataset.ttl
-   * via a federated Comunica SPARQL query, returning ranked paintings with a 0..1 score.
-   * (Direct foundation for Interactive Projection Mapping & p5.js emoji sharpness!)
+   * Match webcam-detected poses + continuous pose confidences + person count
+   * against the curated pose-dataset.ttl via a federated Comunica SPARQL query.
+   *
+   * Key refinements:
+   *  - Expressive poses dominate (78% pose / 22% group) so doing a pose alone in front
+   *    of a webcam ALWAYS unlocks dramatic works (De Schreeuw, De derde mei, De arenleesters,
+   *    De dans, Ophelia, Napoleon, Het melkmeisje, De wandelaar) instead of locking onto 1 painting!
+   *  - Neutral standing/crowds lean on groupSize (65% group / 35% pose) with optional variety rotation.
+   *  - Continuous pose confidence (0..1) scales the final similarity so the p5.js emoji mosaic
+   *    sharpens live as you hold the pose stronger!
    */
-  async matchPose({ poses = [], personCount = 1 } = {}) {
+  async matchPose({ poses = [], confidences = {}, personCount = 1, rotate = 0 } = {}) {
     const count = Math.max(0, Number(personCount) || 0);
     const targetGroupSize =
       count <= 1 ? 'Single' : count === 2 ? 'Couple' : count <= 5 ? 'SmallGroup' : 'Crowd';
@@ -785,45 +804,96 @@ LIMIT ${Number(limit) || 36}`;
       grouped.get(id).poses.add(extractLocalName(row.pose.value));
     }
 
-    const detectedSet = new Set(poses.map((p) => String(p).trim()));
+    const detectedList = poses.map((p) => String(p).trim()).filter(Boolean);
+    const detectedSet = new Set(detectedList);
+    const hasExpressive = detectedList.some((p) => EXPRESSIVE_POSES.has(p));
+
+    // When an expressive pose is performed, let the pose drive matching (0.78) so
+    // a solo visitor can trigger every pose in the museum; when neutral, group size leads (0.65).
+    const poseWeight = hasExpressive ? 0.78 : 0.35;
+    const groupWeight = 1 - poseWeight;
+
+    const gsOrder = ['Single', 'Couple', 'SmallGroup', 'Crowd'];
     const ranked = [];
 
     for (const entry of grouped.values()) {
       const painting = this.paintingsById.get(entry.id);
       if (!painting) continue;
 
-      // Group size score (0.4 weight)
-      const gsOrder = ['Single', 'Couple', 'SmallGroup', 'Crowd'];
+      // Group size similarity (smooth distance decay)
       const dist = Math.abs(gsOrder.indexOf(targetGroupSize) - gsOrder.indexOf(entry.groupSizeId));
-      const groupScore = dist === 0 ? 1 : dist === 1 ? 0.45 : 0.1;
+      const groupScore = dist === 0 ? 1 : dist === 1 ? 0.55 : dist === 2 ? 0.28 : 0.12;
 
-      // Pose overlap score using Jaccard similarity (0.6 weight)
+      // Expressive-aware pose overlap weighted by continuous MoveNet confidence
+      // Ignore generic 'Standing' on the painting when comparing against a clear expressive pose
+      const paintingExpressive = [...entry.poses].filter((p) => EXPRESSIVE_POSES.has(p));
+      const effectivePaintingPoses =
+        hasExpressive && paintingExpressive.length > 0 ? new Set(paintingExpressive) : entry.poses;
+      const effectiveDetected = hasExpressive
+        ? new Set(detectedList.filter((p) => EXPRESSIVE_POSES.has(p)))
+        : detectedSet;
+
       let poseScore = 0;
-      if (detectedSet.size > 0) {
-        let hits = 0;
-        for (const p of entry.poses) {
-          if (detectedSet.has(p)) hits++;
+      const matchedPoses = [];
+
+      if (effectiveDetected.size > 0) {
+        let weightedHits = 0;
+        for (const p of effectivePaintingPoses) {
+          if (effectiveDetected.has(p)) {
+            matchedPoses.push(p);
+            const c = confidences[p] !== undefined ? Math.min(1, Math.max(0.35, Number(confidences[p]))) : 1;
+            weightedHits += c;
+          }
         }
-        const unionSize = new Set([...entry.poses, ...detectedSet]).size;
-        poseScore = hits / Math.max(unionSize, 1);
+        // Blend recall of detected expressive poses + Jaccard precision
+        const unionSize = new Set([...effectivePaintingPoses, ...effectiveDetected]).size;
+        const jaccard = weightedHits / Math.max(unionSize, 1);
+        const recall = weightedHits / Math.max(effectiveDetected.size, 1);
+        poseScore = recall * 0.6 + jaccard * 0.4;
+
+        // Gentle related-pose credit (BothArmsRaised <-> ArmsRaised) — never beats a direct match
+        if (poseScore === 0) {
+          if (effectiveDetected.has('BothArmsRaised') && effectivePaintingPoses.has('ArmsRaised')) {
+            poseScore = 0.22;
+          } else if (effectiveDetected.has('ArmsRaised') && effectivePaintingPoses.has('BothArmsRaised')) {
+            poseScore = 0.22;
+          }
+        }
       } else {
-        poseScore = 0.25;
+        poseScore = 0.35;
       }
 
-      const similarity = Number((groupScore * 0.4 + poseScore * 0.6).toFixed(2));
+      const rawSim = groupScore * groupWeight + poseScore * poseWeight;
+      const similarity = Number(Math.min(1, Math.max(0.05, rawSim)).toFixed(2));
+
       ranked.push({
         painting,
         similarity,
         matchedGroupSize: entry.groupSizeId === targetGroupSize,
-        matchedPoses: [...entry.poses].filter((p) => detectedSet.has(p)),
+        matchedPoses,
       });
     }
 
-    ranked.sort((a, b) => b.similarity - a.similarity);
+    ranked.sort((a, b) => b.similarity - a.similarity || a.painting.title.localeCompare(b.painting.title, 'nl'));
+
+    // Gentle variety rotation ONLY among top near-tied neutral candidates (when no expressive pose)
+    const rot = Math.max(0, Number(rotate) || 0);
+    if (!hasExpressive && rot > 0 && ranked.length > 2) {
+      const topScore = ranked[0].similarity;
+      const tiedCount = ranked.filter((r) => topScore - r.similarity <= 0.16).length;
+      if (tiedCount > 1) {
+        const shift = rot % tiedCount;
+        const slice = ranked.splice(0, tiedCount);
+        const rotated = [...slice.slice(shift), ...slice.slice(0, shift)];
+        ranked.unshift(...rotated);
+      }
+    }
+
     return {
-      detectedPoses: [...detectedSet],
+      detectedPoses: detectedList,
       personCount: count,
       targetGroupSize,
+      hasExpressive,
       matches: ranked,
     };
   }
@@ -873,14 +943,13 @@ LIMIT ${Number(limit) || 36}`;
         'schema:name': a.name,
       })),
       'schema:dateCreated': p.year,
-      'schema:image': p.image,
+      'schema:image': { '@id': p.image },
       'schema:description': p.description || p.poseNote || `${p.title} door ${p.artist}`,
-      'schema:sameAs': p.uri,
-      'wdt:P180': p.depicts.map((d) => ({ '@id': d.uri, name: d.label })),
+      'wdt:P180': p.depicts.map((d) => ({ '@id': d.uri, 'schema:name': d.label })),
       ...(p.isCurated
         ? {
-            'lia:hasPose': p.poses.map((po) => po.uri),
-            'lia:groupSize': p.groupSize?.uri,
+            'lia:hasPose': p.poses.map((po) => ({ '@id': po.uri })),
+            'lia:groupSize': p.groupSize ? { '@id': p.groupSize.uri } : undefined,
             'lia:poseNote': p.poseNote,
           }
         : {}),

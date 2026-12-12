@@ -2,6 +2,8 @@
  * Life Imitates Art — Progressive Multilingual Search (Wikidata + pose-dataset.ttl)
  */
 
+import { escapeHtml } from './client-utils.js';
+
 const input = document.getElementById('description-input');
 const clearBtn = document.getElementById('clear-search');
 const facetPose = document.getElementById('facet-pose');
@@ -21,14 +23,6 @@ const closestSection = document.getElementById('closest-section');
 const closestGrid = document.getElementById('closest-grid');
 
 let debounceTimer = null;
-
-function escapeHtml(str = '') {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 function renderPaintingCard(p, showMatchInfo = false) {
   const poseTags = (p.poses || [])

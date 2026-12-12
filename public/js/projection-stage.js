@@ -11,8 +11,15 @@
  */
 
 import { cornersToMatrix3d, denormalizeCorners } from './homography.js';
-import { SKELETON_EDGES } from './pose-classifier.js';
-import { createPaintingArtSketch } from './p5-art-engine.js';
+import { drawAnatomicalSkeleton } from './skeleton-renderer.js';
+import { createPaintingArtSketch, toProxiedImageUrl } from './p5-art-engine.js';
+import {
+  escapeHtml,
+  fetchCalibration,
+  storeCalibration,
+  preloadPaintings,
+  shareEmojiArt,
+} from './client-utils.js';
 
 const FRAME_W = 800;
 const FRAME_H = 1000;
@@ -49,24 +56,9 @@ let saveTimer = null;
 
 const frameDomMap = new Map();
 
-function escapeHtml(str = '') {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
 async function loadCalibration() {
-  try {
-    const res = await fetch('/api/calibration');
-    calibration = await res.json();
-  } catch {
-    const cached = localStorage.getItem('lia-calibration');
-    if (cached) calibration = JSON.parse(cached);
-  }
+  calibration = await fetchCalibration();
   if (!calibration) return;
-  localStorage.setItem('lia-calibration', JSON.stringify(calibration));
   rebuildFrames();
   applyAllTransforms();
   updateFrameContent();
@@ -74,21 +66,14 @@ async function loadCalibration() {
 
 function scheduleSaveCalibration() {
   if (!calibration) return;
-  localStorage.setItem('lia-calibration', JSON.stringify(calibration));
   channel.postMessage({ type: 'calibration-updated', calibration });
 
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
-    try {
-      await fetch('/api/calibration', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(calibration),
-      });
-      hudStatus.textContent = 'Kalibratie opgeslagen (blijft bewaard na herstart)';
-    } catch (err) {
-      console.warn('Could not save calibration:', err);
-    }
+    const onServer = await storeCalibration(calibration);
+    hudStatus.textContent = onServer
+      ? 'Kalibratie opgeslagen (blijft bewaard na herstart)'
+      : 'Kalibratie alleen in deze browser bewaard (log in om ze op de server op te slaan)';
   }, 250);
 }
 
@@ -327,32 +312,16 @@ function drawSkeletonOverlays() {
     skelCanvas.style.opacity = String(dynamicOpacity);
 
     for (const skel of skeletons) {
-      const kps = skel.keypoints || {};
-      const color = skel.color || '#f4d35e';
-
-      c.save();
-      c.strokeStyle = color;
-      c.shadowColor = color;
-      c.shadowBlur = 16;
-      c.lineWidth = 6;
-      c.lineCap = 'round';
-
-      c.beginPath();
-      for (const [a, b] of SKELETON_EDGES) {
-        if (kps[a] && kps[b]) {
-          c.moveTo(kps[a].x * FRAME_W, kps[a].y * FRAME_H);
-          c.lineTo(kps[b].x * FRAME_W, kps[b].y * FRAME_H);
-        }
-      }
-      c.stroke();
-
-      for (const pt of Object.values(kps)) {
-        c.fillStyle = '#ffffff';
-        c.beginPath();
-        c.arc(pt.x * FRAME_W, pt.y * FRAME_H, 7, 0, Math.PI * 2);
-        c.fill();
-      }
-      c.restore();
+      drawAnatomicalSkeleton(c, skel, {
+        width: FRAME_W,
+        height: FRAME_H,
+        srcAspect: skel.srcAspect || 4 / 3,
+        preserveAspect: true,
+        showFrame: true,
+        showLabel: false,
+        boneWidth: 6,
+        glow: 16,
+      });
     }
   }
 }
@@ -363,6 +332,25 @@ function exportPrimaryFramePng() {
   if (firstEntry?.artSketch) {
     firstEntry.artSketch.exportPng(`life-imitates-art-stage-${firstEntry.currentPaintingId || 'export'}`);
   }
+}
+
+/** ActivityPub doel 4: a visitor imitates a painting well -> share the emoji version. */
+let shareTimer = null;
+function scheduleShare(msg) {
+  clearTimeout(shareTimer);
+  const best = matches[0];
+  if (isPreview || !msg.live || !msg.scene?.personCount || !(best?.similarity >= 0.85)) return;
+  shareTimer = setTimeout(() => {
+    const frame = calibration?.frames?.find((f) => f.matchRank === 0);
+    const sketch = frameDomMap.get(frame?.id)?.artSketch;
+    shareEmojiArt({
+      sketch,
+      painting: best.painting,
+      poses: msg.scene.poses,
+      personCount: msg.scene.personCount,
+      similarity: best.similarity,
+    });
+  }, 1500);
 }
 
 function toggleCalibrate(forceState = null) {
@@ -420,7 +408,8 @@ window.addEventListener('resize', applyAllTransforms);
 channel.addEventListener('message', (ev) => {
   const msg = ev.data || {};
   if (msg.type === 'scene') {
-    if (msg.calibration) {
+    // While dragging corners here, the studio still sends the previous calibration
+    if (msg.calibration && !calibrating) {
       calibration = msg.calibration;
       rebuildFrames();
       applyAllTransforms();
@@ -435,9 +424,18 @@ channel.addEventListener('message', (ev) => {
       viewerFocus = msg.focus;
     }
     updateFrameContent();
+    scheduleShare(msg);
   } else if (msg.type === 'skeletons') {
     if (Array.isArray(msg.skeletons)) skeletons = msg.skeletons;
     if (msg.focus) viewerFocus = msg.focus;
+    if (typeof msg.liveConfidence === 'number' && calibration?.frames) {
+      // Smoothly modulate primary frame emoji sharpness in real time as pose gets stronger!
+      const primary = frameDomMap.get(calibration.frames[0]?.id);
+      if (primary?.artSketch) {
+        const blended = Math.min(1, Math.max(0.2, primary.currentSimilarity * 0.6 + msg.liveConfidence * 0.45));
+        primary.artSketch.setSimilarity(blended);
+      }
+    }
     drawSkeletonOverlays();
   } else if (msg.type === 'calibration' && msg.calibration) {
     calibration = msg.calibration;
@@ -460,6 +458,9 @@ async function boot() {
   }
   await loadCalibration();
   channel.postMessage({ type: 'stage-ready' });
+  if (!isPreview) {
+    preloadPaintings(window.__INITIAL_CURATED__ || [], toProxiedImageUrl);
+  }
 }
 
 boot();

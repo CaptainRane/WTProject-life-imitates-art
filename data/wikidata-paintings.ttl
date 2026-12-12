@@ -1,6 +1,6 @@
 # Life Imitates Art — Wikidata Paintings RDF Snapshot (CC0)
 # Harvested via Comunica SPARQL CONSTRUCT on 2026-12-05T10:59:49.352Z
-# Paintings: 152 | Triples: 4932
+# Paintings: 152 | Triples: 4937
 
 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>.
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#>.
@@ -103,7 +103,7 @@ wd:Q3203172 wdt:P180 wd:Q302.
 wd:Q302 rdfs:label "Jezus Christus"@nl.
 wd:Q523974 rdfs:label "View of Delft"@en, "Gezicht op Delft"@nl.
 wd:Q220859 rdfs:label "Portret van Giovanni Arnolfini en zijn vrouw"@nl.
-wd:Q311243 rdfs:label "De wandelaar boven de nevelen"@nl, "Wanderer above the Sea younes non non non ci je ne le connais plus je t envoie moi"@en.
+wd:Q311243 rdfs:label "De wandelaar boven de nevelen"@nl, "Wanderer above the Sea of Fog"@en.
 wd:Q1091086 wdt:P135 wd:Q37068.
 wd:Q37068 rdfs:label "Romanticism"@en, "romantiek"@nl.
 wd:Q29530 wdt:P135 wd:Q37068.
@@ -4118,3 +4118,10 @@ wd:Q697332 wdt:P180 wd:Q16383004.
 wd:Q16383004 rdfs:label "hoepel"@nl, "hoop rolling"@en.
 wd:Q697332 wdt:P180 wd:Q201097.
 wd:Q1114571 wdt:P180 wd:Q201097.
+
+# Added on 2026-12-12: these names only have a "mul" (all languages) label on Wikidata
+wd:Q1560719 wdt:P170 wd:Q155626.
+wd:Q2664039 wdt:P170 wd:Q155626.
+wd:Q155626 rdfs:label "John Singer Sargent"@mul.
+wd:Q3212360 wdt:P180 wd:Q1000370.
+wd:Q1000370 rdfs:label "Pinales"@mul.

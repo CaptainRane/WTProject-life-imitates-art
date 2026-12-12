@@ -2,6 +2,8 @@
  * Life Imitates Art — Interactive Comunica SPARQL 1.1 Explorer
  */
 
+import { escapeHtml } from './client-utils.js';
+
 const input = document.getElementById('sparql-input');
 const modeSelect = document.getElementById('sparql-mode');
 const runBtn = document.getElementById('run-sparql');
@@ -13,14 +15,6 @@ const tableHead = document.querySelector('#sparql-results-table thead');
 const tableBody = document.querySelector('#sparql-results-table tbody');
 
 let lastJson = null;
-
-function escapeHtml(str = '') {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 function renderCell(varName, cell) {
   if (!cell) return '<td class="muted">—</td>';

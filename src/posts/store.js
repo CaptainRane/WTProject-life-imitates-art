@@ -4,13 +4,10 @@
  * in sync so every new post appears immediately in SPARQL queries AND /rss.xml.
  */
 
-import fs from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { knowledgeGraph } from '../rdf/store.js';
+import { readState, writeState } from '../utils/helpers.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const POSTS_PATH = path.resolve(__dirname, '../../data/posts.json');
+const POSTS_FILE = 'posts.json';
 
 function slugify(str = '') {
   return String(str)
@@ -23,17 +20,12 @@ function slugify(str = '') {
 }
 
 async function readRawPosts() {
-  try {
-    const raw = await fs.readFile(POSTS_PATH, 'utf8');
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+  const parsed = await readState(POSTS_FILE, []);
+  return Array.isArray(parsed) ? parsed : [];
 }
 
 async function writeRawPosts(posts) {
-  await fs.writeFile(POSTS_PATH, JSON.stringify(posts, null, 2), 'utf8');
+  await writeState(POSTS_FILE, posts);
 }
 
 function enrichPost(post) {
@@ -64,7 +56,15 @@ export async function getPostsForPainting(paintingId) {
     .sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
 }
 
-export async function createPost({ title, author = 'Julian Van Deynse', paintingId = '', body = '', tags = [] }) {
+export async function createPost({
+  title,
+  author = 'Julian Van Deynse',
+  paintingId = '',
+  inReplyTo = '',
+  replyKind = 'reply',
+  body = '',
+  tags = [],
+}) {
   const cleanTitle = String(title || '').trim();
   const cleanBody = String(body || '').trim();
   if (!cleanTitle || !cleanBody) {
@@ -87,6 +87,8 @@ export async function createPost({ title, author = 'Julian Van Deynse', painting
         .filter(Boolean);
 
   const cleanPaintingId = String(paintingId || '').trim();
+  const cleanInReplyTo = String(inReplyTo || '').trim();
+  const cleanReplyKind = ['reply', 'like', 'repost', 'mention'].includes(replyKind) ? replyKind : 'reply';
   const excerpt = cleanBody.replace(/\s+/g, ' ').slice(0, 220);
 
   const newPost = {
@@ -97,6 +99,7 @@ export async function createPost({ title, author = 'Julian Van Deynse', painting
     publishedAt: new Date().toISOString(),
     paintingId: cleanPaintingId,
     paintingUri: cleanPaintingId ? `http://www.wikidata.org/entity/${cleanPaintingId}` : '',
+    ...(cleanInReplyTo ? { inReplyTo: cleanInReplyTo, replyKind: cleanReplyKind } : {}),
     excerpt,
     body: cleanBody,
     tags: [...new Set(parsedTags)],

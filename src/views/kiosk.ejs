@@ -38,6 +38,7 @@
           <option value="none">4 · Origineel</option>
         </select>
         <button type="button" id="kiosk-pip-btn">PiP: Skelet (P)</button>
+        <% if (isAdmin) { %><button type="button" id="kiosk-fediverse-btn" title="Deelt automatisch anonieme emoji-PNG op Fediverse bij >= 85% match (nooit camerabeeld)">Auto-Fediverse: Aan</button><% } %>
         <button type="button" id="kiosk-export-btn">PNG (E)</button>
         <button type="button" id="kiosk-fs-btn">Fullscreen (F)</button>
         <a href="/projection" class="kiosk-link">Studio</a>
@@ -71,7 +72,7 @@
   </div>
 
   <script>
-    window.__KIOSK_CURATED__ = <%- JSON.stringify(curated.map(p => ({
+    window.__KIOSK_CURATED__ = <%- jsonForScript(curated.map(p => ({
       id: p.id,
       title: p.title,
       artist: p.artist,

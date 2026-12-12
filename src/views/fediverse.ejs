@@ -1,0 +1,209 @@
+<%- include('partials/header') %>
+
+<section class="container section-block">
+  <div class="section-header">
+    <div>
+      <span class="eyebrow">Fase 5 · W3C ActivityPub &amp; Fediverse (Skilled)</span>
+      <h1>ActivityPub &amp; Fediverse Dashboard</h1>
+      <p class="lead">
+        Het museum als volwaardige <strong>ActivityPub-actor</strong>: vindbaar via WebFinger, met RSA-2048
+        <strong>HTTP Signatures</strong>, automatische <code>Create Note</code> bij blogposts, anonieme emoji-shares uit de installatie
+        (nooit camerabeelden) en een geanonimiseerde inbox.
+      </p>
+    </div>
+    <div class="section-actions">
+      <a href="/ap/actor" target="_blank" class="btn btn-outline">Actor JSON-LD ↗</a>
+      <a href="/ap/outbox" target="_blank" class="btn btn-outline">Outbox ↗</a>
+      <a href="<%= webfingerUrl %>" target="_blank" class="btn btn-outline">WebFinger ↗</a>
+    </div>
+  </div>
+
+  <!-- Actor Identity Strip -->
+  <div class="feed-url-bar">
+    <span class="muted">Fediverse Handle:</span>
+    <code id="ap-handle"><%= handle %></code>
+    <span class="tag tag-soft">RSA-2048: <span class="mono"><%= keyFingerprint %></span></span>
+    <span class="tag">Volgers: <strong><%= followers.length %></strong></span>
+    <span class="tag">Outbox: <strong><%= outbox.length %></strong></span>
+    <span class="tag">Inbox: <strong><%= inbox.length %></strong></span>
+  </div>
+
+  <!-- Interactive 2-Account End-to-End Federation Test (Doel 5) -->
+  <div class="info-card" style="margin-bottom:1.6rem;">
+    <div class="section-header" style="margin-bottom:0.75rem;">
+      <div>
+        <h2>End-to-End Federatietest met 2 Accounts (@alice &amp; @bob)</h2>
+        <p class="muted" style="margin:0; font-size:0.86rem;">
+          Voert echte cryptografisch ondertekende ActivityPub-stappen uit tussen twee aparte lokale actors
+          (<a href="/ap/peers/alice" target="_blank" class="mono">/ap/peers/alice</a> en
+          <a href="/ap/peers/bob" target="_blank" class="mono">/ap/peers/bob</a>) en het museum:
+          <strong>Follow → gesigneerde Accept → 2 Create Note reacties → anoniem getoond op de website</strong>.
+          Dit zijn testaccounts op deze server zelf; een test met echte Mastodon-accounts kan zodra de site online staat.
+        </p>
+      </div>
+    </div>
+
+    <form id="ap-demo-form" class="editorial-form" style="margin-top:0.5rem; padding:1rem;">
+      <div class="form-row-2">
+        <div class="form-field">
+          <label for="ap-reply-alice">Reactie van Account 1 (@alice)</label>
+          <input id="ap-reply-alice" type="text" value="Wat een originele installatie! Ik stak mijn arm omhoog in de gang en De Vrijheid leidt het volk verscheen meteen." />
+        </div>
+        <div class="form-field">
+          <label for="ap-reply-bob">Reactie van Account 2 (@bob)</label>
+          <input id="ap-reply-bob" type="text" value="Heel knap dat alleen de emoji-versie op de Fediverse verschijnt — volledig anoniem en toch herkenbaar!" />
+        </div>
+      </div>
+      <div class="action-row">
+        <button type="submit" id="ap-run-demo" class="btn btn-primary">Voer 2-Accounts End-to-End Test uit</button>
+        <a href="/art" class="btn btn-outline">Deel anonieme emoji vanuit p5 Art Studio →</a>
+        <a href="/blog/new" class="btn btn-outline">Publiceer blogpost naar volgers →</a>
+      </div>
+      <div id="ap-demo-result" class="alert hidden" style="margin:0;"></div>
+    </form>
+  </div>
+
+  <!-- Main Two-Column Fediverse View -->
+  <div class="rss-grid">
+    <!-- Left: Anonymous Inbox Replies + Outbox (with Emoji Shares!) -->
+    <div style="display:grid; gap:1.5rem;">
+      <div>
+        <h2>Anonieme Inbox-reacties (<%= inbox.length %>)</h2>
+        <p class="muted" style="margin-top:0; font-size:0.85rem;">
+          Binnengekomen via <span class="mono">POST /ap/inbox</span>. Elke afzender wordt automatisch gehasht naar een anoniem pseudoniem.
+        </p>
+        <% if (inbox.length) { %>
+          <div class="wm-list">
+            <% inbox.forEach(item => { %>
+              <article class="wm-card wm-reply-card">
+                <div class="wm-mention-line">
+                  <strong><%= item.pseudonym %></strong>
+                  <span class="tag tag-soft"><%= item.type %></span>
+                  <% if (item.signatureVerified) { %><span class="tag">RSA-geverifieerd</span><% } %>
+                  <span class="muted">· <%= formatDate(item.publishedAt || item.receivedAt) %></span>
+                </div>
+                <p class="wm-content"><%= item.content %></p>
+                <% if (item.inReplyTo) { %>
+                  <div class="wm-meta" style="margin-top:0.35rem;">
+                    <span>Op:</span>
+                    <a href="<%= item.inReplyTo %>" class="mono"><%= item.inReplyTo %></a>
+                  </div>
+                <% } %>
+              </article>
+            <% }) %>
+          </div>
+        <% } else { %>
+          <div class="info-card"><p class="muted" style="margin:0;">Nog geen inbox-reacties. Klik hierboven op <em>Voer 2-Accounts End-to-End Test uit</em>.</p></div>
+        <% } %>
+      </div>
+
+      <div>
+        <h2>Outbox — Gedeelde Blogposts &amp; Anonieme Emoji-versies (<%= outbox.length %>)</h2>
+        <% if (outbox.length) { %>
+          <div class="wm-list">
+            <% outbox.slice(0, 15).forEach(act => {
+              const isEmojiShare = /\/ap\/notes\/emoji-/.test(act.object?.id || '');
+              const emojiImage = isEmojiShare ? act.object.attachment?.[0]?.url : '';
+            %>
+              <article class="wm-card">
+                <div class="wm-mention-line">
+                  <span class="tag <%= isEmojiShare ? 'tag-soft' : '' %>">
+                    <%= isEmojiShare ? '🎨 Anonieme Emoji-share' : '📝 Blogpost Create Note' %>
+                  </span>
+                  <span class="muted"><%= formatDate(act.published) %></span>
+                </div>
+                <div class="wm-content"><%- act.object?.content || '' %></div>
+                <% if (emojiImage) { %>
+                  <div style="margin-top:0.65rem;">
+                    <img src="<%= emojiImage %>" alt="Anonieme emoji-weergave" style="max-height:220px; border-radius:8px; border:1px solid var(--border);" />
+                  </div>
+                <% } %>
+              </article>
+            <% }) %>
+          </div>
+        <% } else { %>
+          <div class="info-card"><p class="muted" style="margin:0;">Outbox is nog leeg. Publiceer een blogpost of deel een anonieme emoji vanuit <a href="/art">p5 Art Studio</a> of <a href="/kiosk">TV-Gang Kiosk</a>.</p></div>
+        <% } %>
+      </div>
+    </div>
+
+    <!-- Right: Followers, Peer Inboxes (verifying RSA Signatures!) & Delivery Log -->
+    <div style="display:grid; gap:1.5rem;">
+      <div>
+        <h2>Volgers (<%= followers.length %>)</h2>
+        <% if (followers.length) { %>
+          <div class="wm-list">
+            <% followers.forEach(f => { %>
+              <article class="wm-card">
+                <div class="wm-mention-line">
+                  <strong><%= isAdmin ? f.handle : f.pseudonym %></strong>
+                </div>
+              </article>
+            <% }) %>
+          </div>
+        <% } else { %>
+          <div class="info-card"><p class="muted" style="margin:0;">Nog geen volgers. Gebruik de 2-accounts test of volg <code><%= handle %></code> via Mastodon.</p></div>
+        <% } %>
+      </div>
+
+      <div>
+        <h2>Peer Inboxes (@alice &amp; @bob — RSA Signature verificatie)</h2>
+        <div class="wm-list">
+          <% ['alice', 'bob'].forEach(peer => { %>
+            <article class="wm-card">
+              <div class="wm-mention-line" style="margin-bottom:0.4rem;">
+                <strong>@<%= peer %></strong>
+                <span class="mono muted">/ap/peers/<%= peer %>/inbox</span>
+                <span class="tag"><%= (peers[peer] || []).length %> ontvangen</span>
+              </div>
+              <% if ((peers[peer] || []).length) { %>
+                <% (peers[peer] || []).slice(0, 4).forEach(ev => { %>
+                  <div class="peer-ev">
+                    <span class="status-badge <%= ev.signatureValid ? 'done' : 'dropped' %>">
+                      <%= ev.signatureValid ? 'RSA OK' : 'Niet gesigneerd' %>
+                    </span>
+                    <strong><%= ev.activityType %></strong>:
+                    <span class="muted"><%= ev.summary %></span>
+                  </div>
+                <% }) %>
+              <% } else { %>
+                <p class="muted" style="margin:0; font-size:0.84rem;">Nog geen activiteiten ontvangen.</p>
+              <% } %>
+            </article>
+          <% }) %>
+        </div>
+      </div>
+
+      <div>
+        <h2>HTTP Signatures Verzendlog (<%= deliveries.length %>)</h2>
+        <% if (deliveries.length) { %>
+          <div class="wm-list">
+            <% deliveries.slice(0, 10).forEach(d => { %>
+              <article class="wm-card">
+                <div class="wm-mention-line">
+                  <span class="status-badge <%= d.ok ? 'done' : 'dropped' %>"><%= d.ok ? `HTTP ${d.httpStatus}` : 'Fout' %></span>
+                  <strong><%= d.sender %> → <%= d.activityType %></strong>
+                </div>
+                <div class="wm-meta mono" style="margin-top:0.25rem;"><%= isAdmin ? d.targetInbox : new URL(d.targetInbox).host %></div>
+                <div class="muted" style="font-size:0.8rem; margin-top:0.2rem;"><%= d.message %></div>
+              </article>
+            <% }) %>
+          </div>
+        <% } else { %>
+          <div class="info-card"><p class="muted" style="margin:0;">Nog geen uitgaande ondertekende HTTP-leveringen.</p></div>
+        <% } %>
+      </div>
+
+      <div class="info-card">
+        <h3>Volgen vanuit Mastodon</h3>
+        <p class="muted" style="margin:0; font-size:0.84rem;">
+          Staat deze site op een publiek https-adres? Zoek dan op Mastodon naar <code><%= handle %></code> en klik op <em>Volgen</em>.
+          Reageer daarna op een bericht van het museum: je openbare reactie verschijnt hier anoniem.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script type="module" src="/js/fediverse.js"></script>
+<%- include('partials/footer') %>

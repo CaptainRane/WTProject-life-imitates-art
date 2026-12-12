@@ -88,6 +88,24 @@ lia:depictsPainting a rdf:Property ;
     rdfs:range schema:Painting ;
     rdfs:label "bespreekt schilderij"@nl , "discusses painting"@en .
 
+# Zoekvelden: de server maakt deze bij het opstarten uit de Wikidata-labels en de
+# pose-dataset (kleine letters, zonder accenten, Nederlands en Engels samen).
+lia:searchText a rdf:Property ;
+    rdfs:domain schema:Painting ; rdfs:range xsd:string ;
+    rdfs:label "alle doorzoekbare tekst"@nl , "all searchable text"@en .
+
+lia:searchTitle a rdf:Property ;
+    rdfs:domain schema:Painting ; rdfs:range xsd:string ;
+    rdfs:label "doorzoekbare titel"@nl , "searchable title"@en .
+
+lia:searchArtist a rdf:Property ;
+    rdfs:domain schema:Painting ; rdfs:range xsd:string ;
+    rdfs:label "doorzoekbare kunstenaar"@nl , "searchable artist"@en .
+
+lia:searchSubject a rdf:Property ;
+    rdfs:domain schema:Painting ; rdfs:range xsd:string ;
+    rdfs:label "doorzoekbare afgebeelde onderwerpen"@nl , "searchable depicted subjects"@en .
+
 # ------------------------------------------------------------------------------
 # Groepsgroottes
 # ------------------------------------------------------------------------------
@@ -113,8 +131,12 @@ lia:Crowd a lia:GroupSize ;
 # ------------------------------------------------------------------------------
 
 lia:ArmsRaised a lia:Pose ;
-    rdfs:label "arm(en) omhoog"@nl , "arm(s) raised"@en ;
-    lia:detectionRule "Minstens één pols hoger dan de schouder aan dezelfde kant." .
+    rdfs:label "één arm omhoog"@nl , "one arm raised"@en ;
+    lia:detectionRule "Eén pols duidelijk hoger dan de schouder aan dezelfde kant." .
+
+lia:BothArmsRaised a lia:Pose ;
+    rdfs:label "beide armen omhoog"@nl , "both arms raised"@en ;
+    lia:detectionRule "Beide polsen tegelijk hoog boven de schouders (overgave / juichen)." .
 
 lia:HandsOnFace a lia:Pose ;
     rdfs:label "handen tegen het gezicht"@nl , "hands on face"@en ;

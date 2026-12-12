@@ -14,11 +14,23 @@ import {
   analyzeScene,
   POSE_LABELS_NL,
   GROUP_LABELS_NL,
-  SKELETON_EDGES,
 } from './pose-classifier.js';
-import { createPaintingArtSketch } from './p5-art-engine.js';
+import {
+  createPoseSmoother,
+  drawAnatomicalSkeleton,
+} from './skeleton-renderer.js';
+import { createPaintingArtSketch, toProxiedImageUrl } from './p5-art-engine.js';
+import {
+  PERSON_COLORS,
+  escapeHtml,
+  populateCameraSelect,
+  createMoveNetDetector,
+  openWebcamStream,
+  buildPoseMatchUrl,
+  preloadPaintings,
+  shareEmojiArt,
+} from './client-utils.js';
 
-const PERSON_COLORS = ['#e06d53', '#4ea8b8', '#e8b948', '#83c98d', '#c77dff', '#ff8fab'];
 const CURATED = window.__KIOSK_CURATED__ || [];
 const params = new URLSearchParams(window.location.search);
 
@@ -31,6 +43,7 @@ const camStatus = document.getElementById('kiosk-cam-status');
 const camSelect = document.getElementById('kiosk-camera-select');
 const effectSelect = document.getElementById('kiosk-effect-select');
 const pipBtn = document.getElementById('kiosk-pip-btn');
+const fediverseBtn = document.getElementById('kiosk-fediverse-btn');
 const exportBtn = document.getElementById('kiosk-export-btn');
 const fsBtn = document.getElementById('kiosk-fs-btn');
 
@@ -62,21 +75,25 @@ let running = false;
 let currentPainting = CURATED[0] || null;
 let currentSimilarity = 0.35;
 
-// Idle / hysteresis timers
+// Idle / hysteresis / smoothing timers
+const smoothPoses = createPoseSmoother(0.42);
 let lastPersonSeenAt = 0;
 let idleIndex = 0;
 let lastIdleSwitch = performance.now();
 let lastCommittedSig = '';
 let pendingSig = '';
 let pendingSince = 0;
+let neutralRotateIdx = 0;
+let lastNeutralRotateAt = performance.now();
 let hideToolbarTimer = null;
+let autoShareFediverse = true;
 
-function escapeHtml(str = '') {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+async function shareAnonymousEmojiToFediverse(painting, poses, personCount, similarity) {
+  if (!autoShareFediverse) return;
+  const shared = await shareEmojiArt({ sketch, painting, poses, personCount, similarity });
+  if (shared) {
+    livePill.textContent = 'Anonieme emoji-versie gedeeld op de Fediverse! (geen camerabeeld)';
+  }
 }
 
 function updatePipModeUI() {
@@ -122,31 +139,17 @@ function resizeCanvases() {
 }
 
 async function populateCameras() {
-  if (!navigator.mediaDevices?.enumerateDevices) return;
-  try {
-    const devices = await navigator.mediaDevices.enumerateDevices();
-    const cams = devices.filter((d) => d.kind === 'videoinput');
-    const saved = localStorage.getItem('lia-kiosk-camera-id') || '';
-    camSelect.innerHTML =
-      '<option value="">Standaard webcam</option>' +
-      cams
-        .map(
-          (c, i) =>
-            `<option value="${escapeHtml(c.deviceId)}" ${c.deviceId === saved ? 'selected' : ''}>${escapeHtml(c.label || `Camera ${i + 1}`)}</option>`
-        )
-        .join('');
-  } catch {
-    // Ignore before permission
-  }
+  await populateCameraSelect(camSelect, 'lia-kiosk-camera-id');
 }
 
-async function queryComunicaMatch(poses, personCount, groupSize) {
+let matchRequest = 0;
+
+async function queryComunicaMatch(poses, personCount, groupSize, confidences = {}, rotate = 0) {
+  const request = ++matchRequest;
   try {
-    const qs = new URLSearchParams();
-    if (poses.length) qs.set('poses', poses.join(','));
-    qs.set('persons', String(personCount));
-    const res = await fetch(`/api/poses/match?${qs.toString()}`);
+    const res = await fetch(buildPoseMatchUrl({ poses, confidences, personCount, rotate }));
     const data = await res.json();
+    if (request !== matchRequest) return; // a newer pose was asked in the meantime
     const best = data.matches?.[0];
     if (!best?.painting) return;
 
@@ -163,6 +166,15 @@ async function queryComunicaMatch(poses, personCount, groupSize) {
         : 'Beweeg en houd je pose aan om het schilderij scherp te maken…',
       badges
     );
+
+    // Doel 4: Automatically share anonymous p5 emoji canvas (NEVER webcam!) when match >= 85%
+    if (best.similarity >= 0.85) {
+      setTimeout(() => {
+        if (currentPainting?.id === best.painting.id && currentSimilarity >= 0.85) {
+          shareAnonymousEmojiToFediverse(best.painting, poses, personCount, best.similarity);
+        }
+      }, 1500);
+    }
   } catch (err) {
     console.warn('Comunica match error:', err);
   }
@@ -171,6 +183,7 @@ async function queryComunicaMatch(poses, personCount, groupSize) {
 function drawSkeletons(perPerson, vw, vh) {
   const pw = pipCanvas.width;
   const ph = pipCanvas.height;
+  const srcAspect = vw / Math.max(vh, 1);
   pipCtx.clearRect(0, 0, pw, ph);
 
   if (pipMode === 'video' && video.readyState >= 2) {
@@ -179,12 +192,13 @@ function drawSkeletons(perPerson, vw, vh) {
     pipCtx.scale(-1, 1);
     pipCtx.drawImage(video, 0, 0, pw, ph);
     pipCtx.restore();
+    pipCtx.fillStyle = 'rgba(10, 9, 8, 0.2)';
+    pipCtx.fillRect(0, 0, pw, ph);
   } else {
     pipCtx.fillStyle = '#121110';
     pipCtx.fillRect(0, 0, pw, ph);
   }
 
-  // Clear full-screen subtle skeleton overlay
   const mw = mainSkelCanvas.width;
   const mh = mainSkelCanvas.height;
   mainSkelCtx.clearRect(0, 0, mw, mh);
@@ -197,8 +211,7 @@ function drawSkeletons(perPerson, vw, vh) {
     const color = PERSON_COLORS[idx % PERSON_COLORS.length];
     const normMap = {};
     for (const kp of entry.pose.keypoints || []) {
-      if ((kp.score ?? 0) < 0.25) continue;
-      // Mirrored x so passersby see mirror-intuitive movement on the hallway TV
+      if ((kp.score ?? 0) < 0.24) continue;
       normMap[kp.name] = {
         x: 1 - kp.x / Math.max(vw, 1),
         y: kp.y / Math.max(vh, 1),
@@ -212,42 +225,43 @@ function drawSkeletons(perPerson, vw, vh) {
       focusCount++;
     }
 
-    // 1. Draw in PiP corner
+    const skelObj = {
+      color,
+      keypoints: normMap,
+      poses: entry.poses,
+      confidence: entry.topScore,
+      personNum: idx + 1,
+      srcAspect,
+    };
+
+    // 1. Crisp anatomical skeleton + viewfinder brackets in corner PiP
     if (pipMode !== 'off') {
-      pipCtx.strokeStyle = color;
-      pipCtx.lineWidth = 2.5;
-      pipCtx.beginPath();
-      for (const [a, b] of SKELETON_EDGES) {
-        if (normMap[a] && normMap[b]) {
-          pipCtx.moveTo(normMap[a].x * pw, normMap[a].y * ph);
-          pipCtx.lineTo(normMap[b].x * pw, normMap[b].y * ph);
-        }
-      }
-      pipCtx.stroke();
-      for (const pt of Object.values(normMap)) {
-        pipCtx.fillStyle = '#fff';
-        pipCtx.beginPath();
-        pipCtx.arc(pt.x * pw, pt.y * ph, 3, 0, Math.PI * 2);
-        pipCtx.fill();
-      }
+      drawAnatomicalSkeleton(pipCtx, skelObj, {
+        width: pw,
+        height: ph,
+        srcAspect,
+        preserveAspect: false,
+        showFrame: true,
+        showLabel: true,
+        boneWidth: 3,
+        glow: 8,
+      });
     }
 
-    // 2. Subtle glowing skeleton on main TV canvas (fades as similarity -> 1.0)
-    const overlayAlpha = Math.max(0.08, 0.55 * (1.1 - currentSimilarity * 0.85));
+    // 2. Aspect-ratio-preserving glowing anatomical skeleton over main TV artwork
+    const overlayAlpha = Math.max(0.14, 0.62 * (1.1 - currentSimilarity * 0.8));
     mainSkelCtx.save();
     mainSkelCtx.globalAlpha = overlayAlpha;
-    mainSkelCtx.strokeStyle = color;
-    mainSkelCtx.shadowColor = color;
-    mainSkelCtx.shadowBlur = 14;
-    mainSkelCtx.lineWidth = 4;
-    mainSkelCtx.beginPath();
-    for (const [a, b] of SKELETON_EDGES) {
-      if (normMap[a] && normMap[b]) {
-        mainSkelCtx.moveTo(normMap[a].x * mw, normMap[a].y * mh);
-        mainSkelCtx.lineTo(normMap[b].x * mw, normMap[b].y * mh);
-      }
-    }
-    mainSkelCtx.stroke();
+    drawAnatomicalSkeleton(mainSkelCtx, skelObj, {
+      width: mw,
+      height: mh,
+      srcAspect,
+      preserveAspect: true,
+      showFrame: true,
+      showLabel: true,
+      boneWidth: 5,
+      glow: 16,
+    });
     mainSkelCtx.restore();
   });
 
@@ -268,20 +282,41 @@ async function loop() {
         maxPoses: 6,
         flipHorizontal: false,
       });
-      const scene = analyzeScene(rawPoses, { width: vw, height: vh });
+      const smoothed = smoothPoses(rawPoses);
+      const scene = analyzeScene(smoothed, { width: vw, height: vh });
       pipCountEl.textContent = `${scene.personCount} ${scene.personCount === 1 ? 'persoon' : 'personen'}`;
       drawSkeletons(scene.perPerson, vw, vh);
 
       if (scene.personCount > 0) {
         lastPersonSeenAt = now;
-        const sig = `${scene.groupSize}:${scene.poses.join(',')}`;
+
+        // Live real-time sharpness modulation from continuous pose confidence!
+        const topConf = scene.poses[0] ? scene.confidences[scene.poses[0]] || 0.55 : 0.4;
+        const liveSim = Math.min(1, Math.max(0.2, currentSimilarity * 0.6 + topConf * 0.45));
+        sketch?.setSimilarity(liveSim);
+
+        // Rotate neutral standing works every 9s so the hallway TV stays varied
+        const isNeutral = scene.poses.length === 0 || scene.poses.every((p) => p === 'Standing' || p === 'CloseUp');
+        if (isNeutral && now - lastNeutralRotateAt > 9000) {
+          lastNeutralRotateAt = now;
+          neutralRotateIdx++;
+          lastCommittedSig = '';
+        }
+
+        const sig = `${scene.groupSize}:${scene.poses.join(',')}:${isNeutral ? neutralRotateIdx : 0}`;
         if (sig !== lastCommittedSig) {
           if (sig !== pendingSig) {
             pendingSig = sig;
             pendingSince = now;
-          } else if (now - pendingSince >= 420) {
+          } else if (now - pendingSince >= 380) {
             lastCommittedSig = sig;
-            queryComunicaMatch(scene.poses, scene.personCount, scene.groupSize);
+            queryComunicaMatch(
+              scene.poses,
+              scene.personCount,
+              scene.groupSize,
+              scene.confidences,
+              isNeutral ? neutralRotateIdx : 0
+            );
           }
         }
       } else if (now - lastPersonSeenAt > 6500 && now - lastIdleSwitch > 11000 && CURATED.length > 0) {
@@ -311,16 +346,8 @@ async function startCameraWithAutoRetry() {
     while (!window.tf || !window.poseDetection) {
       await new Promise((r) => setTimeout(r, 120));
     }
-    await window.tf.ready();
     if (!detector) {
-      detector = await window.poseDetection.createDetector(
-        window.poseDetection.SupportedModels.MoveNet,
-        {
-          modelType: window.poseDetection.movenet.modelType.MULTIPOSE_LIGHTNING,
-          enableTracking: true,
-          trackerType: window.poseDetection.TrackerType.BoundingBox,
-        }
-      );
+      detector = await createMoveNetDetector();
     }
 
     if (stream) {
@@ -329,11 +356,7 @@ async function startCameraWithAutoRetry() {
 
     camStatus.textContent = 'Webcam verbinden…';
     const savedId = camSelect.value || localStorage.getItem('lia-kiosk-camera-id') || '';
-    const constraints = savedId
-      ? { deviceId: { ideal: savedId }, width: { ideal: 640 }, height: { ideal: 480 } }
-      : { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' };
-
-    stream = await navigator.mediaDevices.getUserMedia({ video: constraints, audio: false });
+    stream = await openWebcamStream(savedId);
     video.srcObject = stream;
     await video.play();
     await populateCameras();
@@ -379,6 +402,11 @@ camSelect.addEventListener('change', () => {
 pipBtn.addEventListener('click', () => {
   pipMode = pipMode === 'skeleton' ? 'video' : pipMode === 'video' ? 'off' : 'skeleton';
   updatePipModeUI();
+});
+
+fediverseBtn?.addEventListener('click', () => {
+  autoShareFediverse = !autoShareFediverse;
+  fediverseBtn.textContent = autoShareFediverse ? 'Auto-Fediverse: Aan' : 'Auto-Fediverse: Uit';
 });
 
 exportBtn.addEventListener('click', () => {
@@ -438,6 +466,7 @@ async function boot() {
     );
   }
 
+  preloadPaintings(CURATED, toProxiedImageUrl);
   startCameraWithAutoRetry();
 }
 

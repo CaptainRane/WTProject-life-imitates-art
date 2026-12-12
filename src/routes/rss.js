@@ -9,6 +9,7 @@
 
 import { Router } from 'express';
 import { getAllPosts } from '../posts/store.js';
+import { getBaseUrl } from '../utils/helpers.js';
 
 export const rssRouter = Router();
 
@@ -37,7 +38,7 @@ export async function buildRssXml(baseUrl) {
 
       const mediaXml = post.painting?.thumb
         ? [
-            `      <media:thumbnail url="${escapeXml(post.painting.thumb)}" width="480" />`,
+            `      <media:thumbnail url="${escapeXml(post.painting.thumb)}" width="500" />`,
             `      <media:content url="${escapeXml(post.painting.image)}" medium="image" />`,
           ].join('\n')
         : '';
@@ -87,10 +88,6 @@ ${categories}
 ${itemsXml}
   </channel>
 </rss>`;
-}
-
-function getBaseUrl(req) {
-  return `${req.protocol}://${req.get('host')}`;
 }
 
 async function serveRss(req, res, next) {

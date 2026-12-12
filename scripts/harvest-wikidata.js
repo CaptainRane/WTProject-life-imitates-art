@@ -21,17 +21,25 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { QueryEngine } from '@comunica/query-sparql';
 import { Parser, Writer, DataFactory } from 'n3';
+import { userAgent } from '../src/utils/helpers.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.resolve(__dirname, '../data');
 
 const WIKIDATA_ENDPOINT = 'https://query.wikidata.org/sparql';
-const USER_AGENT =
-  'LifeImitatesArt-OdiseeProject/0.2 (Web Technology course; https://github.com/life-imitates-art)';
+
+/**
+ * Anyone can edit Wikidata, so a label can be vandalized when we harvest it.
+ * On 12 December 2026 the English title of Q311243 contained nonsense text.
+ * Remove an entry once it is fixed on Wikidata itself.
+ */
+const LABEL_CORRECTIONS = {
+  'http://www.wikidata.org/entity/Q311243': { en: 'Wanderer above the Sea of Fog' },
+};
 
 const uaFetch = (input, init = {}) => {
   const headers = new Headers(init.headers || {});
-  headers.set('User-Agent', USER_AGENT);
+  headers.set('User-Agent', userAgent('Harvest'));
   return fetch(input, { ...init, headers });
 };
 
@@ -142,27 +150,29 @@ CONSTRUCT {
   ?depicts rdfs:label ?depLabel .
 }
 WHERE {
+  # "mul" is Wikidata's label for all languages. Names such as John Singer Sargent
+  # only have that one, so without it the painter would be missing.
   VALUES ?p { ${valuesList} }
   {
     ?p wdt:P18 ?image .
   } UNION {
-    ?p rdfs:label ?title FILTER(LANG(?title) IN ("nl", "en"))
+    ?p rdfs:label ?title FILTER(LANG(?title) IN ("nl", "en", "mul"))
   } UNION {
     ?p schema:description ?desc FILTER(LANG(?desc) IN ("nl", "en"))
   } UNION {
     ?p wdt:P571 ?inception .
   } UNION {
     ?p wdt:P170 ?creator .
-    ?creator rdfs:label ?creatorLabel FILTER(LANG(?creatorLabel) IN ("nl", "en"))
+    ?creator rdfs:label ?creatorLabel FILTER(LANG(?creatorLabel) IN ("nl", "en", "mul"))
   } UNION {
     ?p wdt:P195 ?collection .
-    ?collection rdfs:label ?collLabel FILTER(LANG(?collLabel) IN ("nl", "en"))
+    ?collection rdfs:label ?collLabel FILTER(LANG(?collLabel) IN ("nl", "en", "mul"))
   } UNION {
     ?p wdt:P135 ?movement .
-    ?movement rdfs:label ?movLabel FILTER(LANG(?movLabel) IN ("nl", "en"))
+    ?movement rdfs:label ?movLabel FILTER(LANG(?movLabel) IN ("nl", "en", "mul"))
   } UNION {
     ?p wdt:P180 ?depicts .
-    ?depicts rdfs:label ?depLabel FILTER(LANG(?depLabel) IN ("nl", "en"))
+    ?depicts rdfs:label ?depLabel FILTER(LANG(?depLabel) IN ("nl", "en", "mul"))
   }
 }`;
 
@@ -172,7 +182,13 @@ WHERE {
 function deduplicateQuads(quads) {
   const seen = new Set();
   const out = [];
+  const isLabel = (q) => q.predicate.value === 'http://www.w3.org/2000/01/rdf-schema#label';
+  const hasOwnLabel = new Set(
+    quads.filter((q) => isLabel(q) && q.object.language !== 'mul').map((q) => q.subject.value)
+  );
   for (const q of quads) {
+    // Keep the "mul" label only when there is no Dutch or English one
+    if (isLabel(q) && q.object.language === 'mul' && hasOwnLabel.has(q.subject.value)) continue;
     let obj = q.object;
     if (
       q.predicate.value === 'http://www.wikidata.org/prop/direct/P18' &&
@@ -180,6 +196,11 @@ function deduplicateQuads(quads) {
       obj.value.startsWith('http://commons.wikimedia.org/')
     ) {
       obj = DataFactory.namedNode(obj.value.replace('http://', 'https://'));
+    }
+
+    const corrected = LABEL_CORRECTIONS[q.subject.value]?.[obj.language];
+    if (corrected && isLabel(q)) {
+      obj = DataFactory.literal(corrected, obj.language);
     }
 
     const key = `${q.subject.value}|${q.predicate.value}|${obj.termType}|${obj.value}|${obj.language || ''}|${obj.datatype?.value || ''}`;

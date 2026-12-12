@@ -14,7 +14,7 @@ const extraHead = `
         <span class="eyebrow">Fase 2 · Interactive Projection Mapping (Expert)</span>
         <h1>Projectie Studio — Het museum dat je nadoet</h1>
         <p class="lead">
-          TensorFlow.js (<strong>MoveNet MultiPose</strong>) herkent tot 6 personen en 11 poses, matcht live via
+          TensorFlow.js (<strong>MoveNet MultiPose</strong>) herkent tot 6 personen en 12 poses, matcht live via
           <strong>Comunica SPARQL</strong> (<span class="mono">/api/poses/match</span>) met jouw 15 schilderijen en stuurt
           het beeld in real time naar het <strong>Projector Venster</strong> met corner-pin kalibratie.
         </p>
@@ -87,9 +87,10 @@ const extraHead = `
         </p>
 
         <div class="preset-chips">
-          <button type="button" class="chip-example sim-preset" data-persons="1" data-poses="HandsOnFace,Standing">De Schreeuw (1p · handen tegen gezicht)</button>
-          <button type="button" class="chip-example sim-preset" data-persons="6" data-poses="ArmsRaised,Standing">De Vrijheid (6p · arm omhoog)</button>
-          <button type="button" class="chip-example sim-preset" data-persons="1" data-poses="BackTurned,Standing">De wandelaar (1p · rug naar kijker)</button>
+          <button type="button" class="chip-example sim-preset" data-persons="1" data-poses="HandsOnFace">De Schreeuw (1p · handen tegen gezicht)</button>
+          <button type="button" class="chip-example sim-preset" data-persons="6" data-poses="ArmsRaised">De Vrijheid (6p · één arm omhoog)</button>
+          <button type="button" class="chip-example sim-preset" data-persons="1" data-poses="BothArmsRaised">De derde mei (beide armen omhoog)</button>
+          <button type="button" class="chip-example sim-preset" data-persons="1" data-poses="BackTurned">De wandelaar (1p · rug naar kijker)</button>
           <button type="button" class="chip-example sim-preset" data-persons="6" data-poses="Sitting">Boerenbruiloft (6p · zitten)</button>
           <button type="button" class="chip-example sim-preset" data-persons="4" data-poses="ArmsOutstretched">De dans (4p · armen gespreid)</button>
           <button type="button" class="chip-example sim-preset" data-persons="1" data-poses="CloseUp">Meisje met de parel (1p · close-up)</button>

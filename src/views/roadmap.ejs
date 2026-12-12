@@ -51,7 +51,7 @@
       </div>
       <h2>3. Interactive Projection Mapping</h2>
       <p>
-        Het hart van het project: webcam + TensorFlow.js (MoveNet MultiPose) herkent 11 poses en telt tot 6 personen,
+        Het hart van het project: webcam + TensorFlow.js (MoveNet MultiPose) herkent 12 poses en telt tot 6 personen,
         matcht via <code>/api/poses/match</code> (Comunica) met <code>pose-dataset.ttl</code>, en projecteert
         met één projector en persistente corner-pin kalibratie + skelet-overlay in meerdere kaders.
       </p>
@@ -78,28 +78,38 @@
       </div>
     </article>
 
-    <article class="roadmap-card status-next">
+    <article class="roadmap-card status-done">
       <div class="roadmap-top">
-        <span class="status-badge next">Fase 4 · Volgende stap</span>
+        <span class="status-badge done">Fase 4 · Actief</span>
         <span class="level-badge">Skilled</span>
       </div>
       <h2>5. Webmention</h2>
       <p>
-        Inkomende en uitgaande Webmentions op de kunstblog: microformats2 (<code>h-entry</code> reeds aanwezig),
-        <code>/webmention</code>-endpoint met bronverificatie, onderscheid tussen reacties en likes/vermeldingen.
+        Volledig W3C Webmention-protocol: Microformats2 (<code>h-entry</code>, <code>h-card</code>, <code>u-in-reply-to</code>,
+        <code>u-like-of</code>), <code>POST /webmention</code> met bronverificatie, gescheiden weergave van likes/reposts,
+        tekstuele reacties en vermeldingen, én automatische endpoint discovery &amp; verzending bij nieuwe blogposts.
       </p>
+      <div class="roadmap-links">
+        <a href="/webmentions">Webmentions Dashboard →</a>
+        <a href="/blog">Bekijk op Blog →</a>
+      </div>
     </article>
 
-    <article class="roadmap-card status-planned">
+    <article class="roadmap-card status-done">
       <div class="roadmap-top">
-        <span class="status-badge planned">Fase 5 · Gepland</span>
+        <span class="status-badge done">Fase 5 · Actief</span>
         <span class="level-badge">Skilled</span>
       </div>
       <h2>6. ActivityPub</h2>
       <p>
-        WebFinger, Actor JSON-LD, Inbox/Outbox en HTTP Signatures. Deelt blogposts én anonieme emoji-versies
-        van geslaagde poses op de Fediverse — nooit camerabeelden.
+        Volledige ActivityPub-actor (<code>/.well-known/webfinger</code>, <code>/ap/actor</code>, <code>/ap/inbox</code>,
+        <code>/ap/outbox</code>) met RSA-2048 HTTP Signatures, automatische <code>Create Note</code> bij blogposts,
+        anonieme emoji-shares (nooit camerabeelden) en 2-accounts end-to-end federatie.
       </p>
+      <div class="roadmap-links">
+        <a href="/fediverse">Fediverse Dashboard →</a>
+        <a href="/ap/actor" target="_blank">Actor JSON-LD ↗</a>
+      </div>
     </article>
 
     <article class="roadmap-card status-dropped">

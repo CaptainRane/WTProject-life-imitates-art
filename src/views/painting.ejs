@@ -1,5 +1,5 @@
 <%
-const extraHead = `<script type="application/ld+json">${JSON.stringify(painting.jsonLd, null, 2)}</script>`;
+const extraHead = `<script type="application/ld+json">${jsonForScript(painting.jsonLd, 2)}</script>`;
 %>
 <%- include('partials/header', { extraHead }) %>
 

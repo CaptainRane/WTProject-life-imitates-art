@@ -108,8 +108,12 @@ const extraHead = `
 
       <div class="action-row" style="margin-top:0.6rem;">
         <button type="button" id="btn-export-png-2" class="btn btn-primary" style="flex:1;">Download als PNG</button>
-        <button type="button" id="btn-random-painting" class="btn btn-outline">Willekeurig werk</button>
+        <% if (isAdmin) { %>
+          <button type="button" id="btn-share-fediverse" class="btn btn-outline">Deel emoji op Fediverse</button>
+        <% } %>
+        <button type="button" id="btn-random-painting" class="btn btn-ghost">Willekeurig</button>
       </div>
+      <div id="art-share-status" class="mono muted" style="font-size:0.8rem;"></div>
     </div>
   </div>
 </section>

@@ -1,28 +1,89 @@
-<%- include('partials/header') %>
+<%
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BlogPosting',
+  '@id': `${baseUrl}/blog/${post.slug}`,
+  url: `${baseUrl}/blog/${post.slug}`,
+  headline: post.title,
+  description: post.excerpt,
+  datePublished: post.publishedAt,
+  inLanguage: 'nl-BE',
+  author: { '@type': 'Person', name: post.author },
+  keywords: (post.tags || []).join(', '),
+  ...(post.painting
+    ? {
+        image: post.painting.image,
+        about: {
+          '@type': 'Painting',
+          '@id': post.painting.uri,
+          name: post.painting.title,
+          creator: post.painting.artists.map((a) => ({ '@type': 'Person', '@id': a.uri, name: a.name })),
+        },
+      }
+    : {}),
+};
+const extraHead = `<script type="application/ld+json">${jsonForScript(jsonLd, 2)}</script>`;
+%>
+<%- include('partials/header', { extraHead }) %>
 
 <section class="container section-block narrow-block">
   <div class="breadcrumb">
     <a href="/blog">← Terug naar kunstblog</a>
-    <a href="/rss.xml" class="mono">RSS Feed ↗</a>
+    <div style="display:flex; gap:0.9rem;">
+      <a href="/webmentions" class="mono">Webmentions</a>
+      <a href="/rss.xml" class="mono">RSS Feed ↗</a>
+    </div>
   </div>
 
   <% if (justPublished) { %>
     <div class="alert alert-success">
-      <strong>Gepubliceerd!</strong> Deze post is nu live op de blog, toegevoegd aan de RDF Knowledge Graph én direct zichtbaar in
-      <a href="/rss.xml">/rss.xml</a> (<a href="/rss">bekijk RSS Inspector</a>).
+      <strong>Gepubliceerd!</strong> Deze post is nu live op de blog, geïndexeerd in Comunica RDF en zichtbaar in
+      <a href="/rss.xml">/rss.xml</a>.
+      <% if (typeof apSent === 'number') { %>
+        <br /><strong>ActivityPub:</strong> <code>Create Note</code> toegevoegd aan <a href="/ap/outbox">/ap/outbox</a>
+        en ondertekend verstuurd naar <strong><%= apSent %></strong> Fediverse-volger(s) (<a href="/fediverse">Fediverse dashboard →</a>).
+      <% } %>
+      <% if (wmAttempts && wmAttempts > 0) { %>
+        <br /><strong>Automatische Webmentions:</strong> <%= wmSent %> van <%= wmAttempts %> gelinkte URL('s) geaccepteerd
+        (<a href="/webmentions">bekijk verzendlog →</a>).
+      <% } %>
     </div>
   <% } %>
 
-  <!-- Microformats2 h-entry (ready for W3C Webmention in Fase 2) -->
+  <% if (wmStatus === 'ok') { %>
+    <div class="alert alert-success">
+      <strong>Webmention geverifieerd en opgeslagen!</strong> De bronpagina is opgehaald, gecontroleerd op een link en via Microformats2 toegevoegd hieronder.
+    </div>
+  <% } %>
+  <% if (wmError) { %>
+    <div class="alert alert-error">
+      <strong>Webmention geweigerd:</strong> <%= wmError %>
+    </div>
+  <% } %>
+
+  <!-- Semantic Microformats2 h-entry (Doel 1) -->
   <article class="post-article h-entry">
     <header class="post-header">
       <div class="blog-meta">
         <time class="dt-published" datetime="<%= post.publishedAt %>"><%= formatDate(post.publishedAt) %></time>
         <span>·</span>
-        <span class="p-author h-card"><span class="p-name"><%= post.author %></span></span>
+        <span class="p-author h-card">
+          <a class="p-name u-url" href="<%= baseUrl %>/"><%= post.author %></a>
+        </span>
       </div>
       <h1 class="p-name"><%= post.title %></h1>
       <a class="u-url sr-only" href="<%= baseUrl %>/blog/<%= post.slug %>">Permalink</a>
+
+      <% if (post.inReplyTo) { %>
+        <%
+          const mfClass = post.replyKind === 'like' ? 'u-like-of' : post.replyKind === 'repost' ? 'u-repost-of' : 'u-in-reply-to';
+          const mfVerb = post.replyKind === 'like' ? 'Vindt leuk:' : post.replyKind === 'repost' ? 'Deelt:' : 'In antwoord op:';
+        %>
+        <div class="reply-context">
+          <span><%= mfVerb %></span>
+          <a class="<%= mfClass %> mono" href="<%= post.inReplyTo %>" target="_blank" rel="noopener"><%= post.inReplyTo %> ↗</a>
+        </div>
+      <% } %>
 
       <% if (post.tags && post.tags.length) { %>
         <div class="tag-list">
@@ -38,30 +99,172 @@
         <img class="u-photo" src="<%= post.painting.image %>" alt="<%= post.painting.title %>" />
         <figcaption>
           <span>
-            <strong><%= post.painting.title %></strong> — <%= post.painting.artist %> (<%= post.painting.date %>)
+            <strong><%= post.painting.title %></strong> — <%= post.painting.artist %> (<%= post.painting.year %>)
           </span>
-          <a href="/paintings/<%= post.painting.id %>">Bekijk Linked Data fiche →</a>
+          <div style="display:flex; gap:0.85rem;">
+            <a href="/art?painting=<%= post.painting.id %>">p5 Art Studio →</a>
+            <a href="/paintings/<%= post.painting.id %>">Linked Data fiche →</a>
+          </div>
         </figcaption>
       </figure>
     <% } %>
 
     <div class="e-content post-body">
       <% post.body.split(/\n\n+/).forEach(para => { %>
-        <p><%= para %></p>
+        <p><%- linkifyParagraph(para) %></p>
       <% }) %>
     </div>
   </article>
 
-  <!-- Webmention preview block (to be activated in Fase 2) -->
-  <aside class="webmention-placeholder">
-    <h3>Webmentions (Fase 2)</h3>
-    <p class="muted">
-      Deze pagina gebruikt al semantische <strong>Microformats2</strong> (<span class="mono">h-entry</span>, <span class="mono">p-name</span>,
-      <span class="mono">dt-published</span>, <span class="mono">e-content</span>) en adverteert
-      <span class="mono">&lt;link rel="webmention" href="/webmention"&gt;</span> in de <code>&lt;head&gt;</code>.
-      In de volgende fase bouwen we hier de volledige Webmention ontvangst-, verificatie- en antwoordmodule!
-    </p>
-  </aside>
+  <!-- Live Webmentions Section (Doel 2, 3 & 4: onderscheid Likes/Reposts vs Reacties vs Vermeldingen) -->
+  <section class="wm-section" id="webmentions">
+    <div class="wm-header">
+      <div>
+        <h2>Webmentions (<%= webmentions.counts.total %>)</h2>
+        <p class="muted" style="margin:0; font-size:0.86rem;">
+          Gedecentraliseerde reacties ontvangen via <span class="mono">POST /webmention</span> en geverifieerd via Microformats2.
+        </p>
+      </div>
+      <div class="wm-counters">
+        <span class="wm-count-pill">❤️ <strong><%= webmentions.counts.likes %></strong> likes</span>
+        <span class="wm-count-pill">🔁 <strong><%= webmentions.counts.reposts %></strong> reposts</span>
+        <span class="wm-count-pill">💬 <strong><%= webmentions.counts.replies %></strong> reacties</span>
+        <span class="wm-count-pill">🔗 <strong><%= webmentions.counts.mentions %></strong> vermeldingen</span>
+      </div>
+    </div>
+
+    <!-- 1. Likes & Reposts (compact facepile) -->
+    <% if (webmentions.likes.length || webmentions.reposts.length) { %>
+      <div class="wm-group">
+        <h3>Likes &amp; Reposts</h3>
+        <div class="wm-facepile">
+          <% webmentions.likes.forEach(m => { %>
+            <a href="<%= m.url %>" target="_blank" rel="noopener" class="wm-reaction-pill wm-like">
+              <span aria-hidden="true">❤️</span>
+              <span><%= m.author?.name || 'Bezoeker' %></span>
+            </a>
+          <% }) %>
+          <% webmentions.reposts.forEach(m => { %>
+            <a href="<%= m.url %>" target="_blank" rel="noopener" class="wm-reaction-pill wm-repost">
+              <span aria-hidden="true">🔁</span>
+              <span><%= m.author?.name || 'Bezoeker' %></span>
+            </a>
+          <% }) %>
+        </div>
+      </div>
+    <% } %>
+
+    <!-- 2. Tekstuele reacties (Replies) -->
+    <div class="wm-group">
+      <h3>Tekstuele reacties (<%= webmentions.replies.length %>)</h3>
+      <% if (webmentions.replies.length) { %>
+        <div class="wm-list">
+          <% webmentions.replies.forEach(m => { %>
+            <article class="wm-card wm-reply-card">
+              <div class="wm-card-head">
+                <div class="wm-avatar" aria-hidden="true">
+                  <% if (m.author?.photo) { %>
+                    <img src="<%= m.author.photo %>" alt="" />
+                  <% } else { %>
+                    <%= (m.author?.name || '?').slice(0, 1).toUpperCase() %>
+                  <% } %>
+                </div>
+                <div>
+                  <a href="<%= m.author?.url || m.url %>" target="_blank" rel="noopener" class="wm-author"><%= m.author?.name || 'Onbekend' %></a>
+                  <div class="wm-meta">
+                    <span class="tag tag-soft">Reactie</span>
+                    <% if (m.isDemo) { %><span class="tag">Demo</span><% } %>
+                    <span><%= formatDate(m.publishedAt) %></span>
+                    <span>·</span>
+                    <a href="<%= m.url %>" target="_blank" rel="noopener" class="mono">bron ↗</a>
+                  </div>
+                </div>
+              </div>
+              <p class="wm-content"><%= m.content || m.title %></p>
+            </article>
+          <% }) %>
+        </div>
+      <% } else { %>
+        <p class="muted" style="font-size:0.88rem;">Nog geen tekstuele reacties ontvangen op deze post.</p>
+      <% } %>
+    </div>
+
+    <!-- 3. Vermeldingen (Mentions) -->
+    <% if (webmentions.mentions.length) { %>
+      <div class="wm-group">
+        <h3>Vermeldingen (<%= webmentions.mentions.length %>)</h3>
+        <div class="wm-list">
+          <% webmentions.mentions.forEach(m => { %>
+            <article class="wm-card wm-mention-card">
+              <div class="wm-mention-line">
+                <span class="tag">Vermelding</span>
+                <% if (m.isDemo) { %><span class="tag">Demo</span><% } %>
+                <a href="<%= m.url %>" target="_blank" rel="noopener"><strong><%= m.title || m.url %></strong> ↗</a>
+                <span class="muted">door <%= m.author?.name || 'Onbekend' %> · <%= formatDate(m.publishedAt) %></span>
+              </div>
+              <% if (m.content) { %>
+                <p class="wm-content muted"><%= m.content %></p>
+              <% } %>
+            </article>
+          <% }) %>
+        </div>
+      </div>
+    <% } %>
+
+    <!-- Submit a Webmention Form + Live Local Demo Triggers -->
+    <div class="wm-submit-box">
+      <h3>Stuur een Webmention naar deze blogpost</h3>
+      <p class="muted" style="margin-top:0; font-size:0.85rem;">
+        Heb je een pagina die naar <span class="mono"><%= baseUrl %>/blog/<%= post.slug %></span> linkt? Plak jouw URL hieronder — de server haalt je pagina live op, verifieert de link en leest de Microformats2 in.
+      </p>
+      <form method="POST" action="/webmention" class="wm-inline-form">
+        <input type="hidden" name="target" value="<%= baseUrl %>/blog/<%= post.slug %>" />
+        <input type="hidden" name="redirect" value="/blog/<%= post.slug %>" />
+        <input type="url" name="source" required placeholder="https://jouw-site.example/reactie" />
+        <button type="submit" class="btn btn-primary">Verifieer &amp; ontvang</button>
+      </form>
+
+      <% if (isAdmin) { %>
+      <div class="wm-demo-row">
+        <span class="muted">Testen met een demopagina op deze server (echte HTTP-verificatie):</span>
+        <button type="button" class="chip-example wm-demo-trigger" data-type="reply" data-slug="<%= post.slug %>">+ Test Reactie</button>
+        <button type="button" class="chip-example wm-demo-trigger" data-type="like" data-slug="<%= post.slug %>">+ Test Like</button>
+        <button type="button" class="chip-example wm-demo-trigger" data-type="repost" data-slug="<%= post.slug %>">+ Test Repost</button>
+        <button type="button" class="chip-example wm-demo-trigger" data-type="mention" data-slug="<%= post.slug %>">+ Test Vermelding</button>
+      </div>
+      <% } %>
+      <div id="wm-demo-status" class="mono muted" style="margin-top:0.45rem; font-size:0.8rem;"></div>
+    </div>
+  </section>
+
+  <!-- Anonymous Fediverse Replies (ActivityPub Inbox) -->
+  <% if (typeof apReplies !== 'undefined' && apReplies.length) { %>
+    <section class="wm-section" id="fediverse-replies">
+      <div class="wm-header">
+        <div>
+          <h2>Anonieme Fediverse-reacties (<%= apReplies.length %>)</h2>
+          <p class="muted" style="margin:0; font-size:0.86rem;">
+            Binnengekomen via <span class="mono">POST /ap/inbox</span> en geanonimiseerd weergegeven.
+          </p>
+        </div>
+        <a href="/fediverse" class="btn btn-outline">Fediverse Dashboard →</a>
+      </div>
+      <div class="wm-list" style="margin-top:1rem;">
+        <% apReplies.forEach(r => { %>
+          <article class="wm-card wm-reply-card">
+            <div class="wm-mention-line">
+              <strong><%= r.pseudonym %></strong>
+              <span class="tag tag-soft">ActivityPub</span>
+              <% if (r.signatureVerified) { %><span class="tag">RSA-geverifieerd</span><% } %>
+              <span class="muted">· <%= formatDate(r.publishedAt || r.receivedAt) %></span>
+            </div>
+            <p class="wm-content"><%= r.content %></p>
+          </article>
+        <% }) %>
+      </div>
+    </section>
+  <% } %>
 </section>
 
+<script type="module" src="/js/webmentions.js"></script>
 <%- include('partials/footer') %>

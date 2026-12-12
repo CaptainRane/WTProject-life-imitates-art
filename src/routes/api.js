@@ -4,13 +4,12 @@
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { Router } from 'express';
 import { knowledgeGraph } from '../rdf/store.js';
-import { getAllPosts, createPost } from '../posts/store.js';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = path.resolve(__dirname, '../../data');
+import { getAllPosts } from '../posts/store.js';
+import { publishPost } from '../posts/publish.js';
+import { requireAdmin } from '../utils/admin.js';
+import { DATA_DIR, getBaseUrl, readState, userAgent, writeState } from '../utils/helpers.js';
 
 export const apiRouter = Router();
 
@@ -37,7 +36,7 @@ async function handleSparql(req, res) {
   }
 
   try {
-    const result = await knowledgeGraph.runSparql(String(query), { mode });
+    const result = await knowledgeGraph.runSparql(String(query), { mode, maxRows: 2000, timeoutMs: 45000 });
     if (result.type === 'select') {
       res.set('Content-Type', 'application/sparql-results+json; charset=utf-8');
       return res.json({
@@ -95,8 +94,8 @@ apiRouter.get('/api/search', async (req, res, next) => {
 });
 
 /**
- * Pose + person-count matcher (used by Interactive Projection Mapping & p5.js overlay)
- * Example: GET /api/poses/match?poses=ArmsRaised,Standing&persons=6
+ * Pose + continuous confidence + person-count matcher (used by Projection Mapping & TV Kiosk)
+ * Example: GET /api/poses/match?poses=ArmsRaised&conf=ArmsRaised:0.92&persons=1&rotate=0
  */
 apiRouter.get('/api/poses/match', async (req, res, next) => {
   try {
@@ -104,8 +103,18 @@ apiRouter.get('/api/poses/match', async (req, res, next) => {
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
+
+    const confidences = {};
+    for (const pair of String(req.query.conf || '').split(',')) {
+      const [k, v] = pair.split(':');
+      if (k && v !== undefined && !Number.isNaN(Number(v))) {
+        confidences[k.trim()] = Number(v);
+      }
+    }
+
     const personCount = Number(req.query.persons ?? 1);
-    const result = await knowledgeGraph.matchPose({ poses, personCount });
+    const rotate = Number(req.query.rotate ?? 0);
+    const result = await knowledgeGraph.matchPose({ poses, confidences, personCount, rotate });
     res.json(result);
   } catch (err) {
     next(err);
@@ -119,7 +128,7 @@ apiRouter.get('/api/stats', (_req, res) => {
 /**
  * Projection Mapping Corner-Pin Calibration persistence (data/calibration.json)
  */
-const CALIBRATION_PATH = path.join(DATA_DIR, 'calibration.json');
+const CALIBRATION_FILE = 'calibration.json';
 const DEFAULT_CALIBRATION = {
   version: 1,
   settings: {
@@ -199,29 +208,28 @@ function sanitizeCalibration(payload) {
   };
 }
 
-apiRouter.get('/api/calibration', async (_req, res) => {
+apiRouter.get('/api/calibration', async (_req, res, next) => {
   try {
-    const raw = await fs.readFile(CALIBRATION_PATH, 'utf8');
-    return res.json(JSON.parse(raw));
-  } catch {
-    return res.json(DEFAULT_CALIBRATION);
+    res.json(await readState(CALIBRATION_FILE, DEFAULT_CALIBRATION));
+  } catch (err) {
+    next(err);
   }
 });
 
-apiRouter.put('/api/calibration', async (req, res) => {
+apiRouter.put('/api/calibration', requireAdmin, async (req, res) => {
   try {
     const clean = sanitizeCalibration(req.body);
-    await fs.writeFile(CALIBRATION_PATH, JSON.stringify(clean, null, 2), 'utf8');
+    await writeState(CALIBRATION_FILE, clean);
     return res.json(clean);
   } catch (err) {
     return res.status(400).json({ error: err.message });
   }
 });
 
-apiRouter.post('/api/calibration/reset', async (_req, res, next) => {
+apiRouter.post('/api/calibration/reset', requireAdmin, async (_req, res, next) => {
   try {
     const fresh = { ...DEFAULT_CALIBRATION, updatedAt: new Date().toISOString() };
-    await fs.writeFile(CALIBRATION_PATH, JSON.stringify(fresh, null, 2), 'utf8');
+    await writeState(CALIBRATION_FILE, fresh);
     return res.json(fresh);
   } catch (err) {
     return next(err);
@@ -307,9 +315,9 @@ apiRouter.get('/api/posts', async (_req, res, next) => {
   }
 });
 
-apiRouter.post('/api/posts', async (req, res) => {
+apiRouter.post('/api/posts', requireAdmin, async (req, res) => {
   try {
-    const post = await createPost(req.body);
+    const { post } = await publishPost(req.body || {}, getBaseUrl(req));
     res.status(201).json(post);
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -337,12 +345,15 @@ apiRouter.get('/api/image-proxy', async (req, res) => {
   try {
     const upstream = await fetch(parsed.href, {
       headers: {
-        'User-Agent': 'LifeImitatesArt-OdiseeProject/0.2 (Web Technology course)',
+        'User-Agent': userAgent('ImageProxy'),
       },
       redirect: 'follow',
     });
     if (!upstream.ok) return res.status(upstream.status).send('Image fetch failed');
-    const contentType = upstream.headers.get('content-type') || 'image/jpeg';
+    const contentType = upstream.headers.get('content-type') || '';
+    if (!/^image\/(jpeg|png|webp|gif)/.test(contentType)) {
+      return res.status(415).send('Geen ondersteund afbeeldingsformaat');
+    }
     const buf = Buffer.from(await upstream.arrayBuffer());
     res.set('Content-Type', contentType);
     res.set('Cache-Control', 'public, max-age=86400');

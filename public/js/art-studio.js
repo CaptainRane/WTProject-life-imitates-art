@@ -21,6 +21,8 @@ const distVal = document.getElementById('art-distortion-val');
 
 const btnExport1 = document.getElementById('btn-export-png');
 const btnExport2 = document.getElementById('btn-export-png-2');
+const btnShareFediverse = document.getElementById('btn-share-fediverse');
+const shareStatus = document.getElementById('art-share-status');
 const btnRandom = document.getElementById('btn-random-painting');
 
 let currentMode = 'emoji';
@@ -127,6 +129,36 @@ function doExport() {
 
 btnExport1?.addEventListener('click', doExport);
 btnExport2?.addEventListener('click', doExport);
+
+btnShareFediverse?.addEventListener('click', async () => {
+  if (!sketch) return;
+  const meta = getSelectedMeta();
+  const dataUrl = sketch.getEmojiDataUrl();
+  if (!dataUrl) return;
+  if (shareStatus) shareStatus.textContent = 'Anonieme emoji-versie delen op ActivityPub / Fediverse…';
+  try {
+    const res = await fetch('/api/ap/share-emoji', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        paintingId: meta.id,
+        paintingTitle: meta.title,
+        poses: [],
+        personCount: 1,
+        similarity: Number(simSlider.value) / 100,
+        imageDataUrl: dataUrl,
+      }),
+    });
+    const data = await res.json();
+    if (shareStatus) {
+      shareStatus.innerHTML = data.ok
+        ? `Gedeeld op <a href="/fediverse">/fediverse</a> &amp; <code>/ap/outbox</code> (${data.deliveriesCount} volgers).`
+        : `Niet gedeeld: ${data.error}`;
+    }
+  } catch (err) {
+    if (shareStatus) shareStatus.textContent = `Fout: ${err.message}`;
+  }
+});
 
 btnRandom?.addEventListener('click', () => {
   const idx = Math.floor(Math.random() * paintingSelect.options.length);

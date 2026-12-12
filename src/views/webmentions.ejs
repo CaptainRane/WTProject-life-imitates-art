@@ -1,0 +1,115 @@
+<%- include('partials/header') %>
+
+<section class="container section-block">
+  <div class="section-header">
+    <div>
+      <span class="eyebrow">Fase 4 · W3C Webmention Protocol (Skilled)</span>
+      <h1>Webmentions Dashboard</h1>
+      <p class="lead">
+        Ontvang, verifieer en toon gedecentraliseerde reacties, likes en vermeldingen via
+        <span class="mono">POST /webmention</span> — én verstuur automatisch Webmentions via endpoint discovery
+        (HTTP <code>Link</code>-header &amp; HTML <code>&lt;link rel="webmention"&gt;</code>).
+      </p>
+    </div>
+    <div class="section-actions">
+      <a href="/blog/new" class="btn btn-primary">+ Nieuwe post met Webmention</a>
+      <a href="/api/webmentions" class="btn btn-outline">JSON API</a>
+    </div>
+  </div>
+
+  <div class="feed-url-bar">
+    <span class="muted">W3C Webmention Endpoint:</span>
+    <code id="wm-endpoint-url"><%= endpointUrl %></code>
+    <button type="button" class="btn btn-ghost" onclick="navigator.clipboard.writeText(document.getElementById('wm-endpoint-url').textContent); this.textContent='Gekopieerd!';">Kopieer</button>
+    <span class="tag tag-soft">HTTP Link-header actief</span>
+    <span class="tag tag-soft">&lt;link rel="webmention"&gt; actief</span>
+  </div>
+
+  <!-- Outgoing Webmention Sender (for webmention.rocks & external blogs) -->
+  <div class="info-card" style="margin-bottom:1.6rem;">
+    <h2>Verstuur een Webmention (Endpoint Discovery + POST)</h2>
+    <p class="muted" style="margin-top:0; font-size:0.88rem;">
+      Test uitgaande Webmentions tegen externe sites (bv. <a href="https://webmention.rocks/" target="_blank" rel="noopener">webmention.rocks ↗</a>)
+      of tussen twee lokale pagina's op deze server.
+    </p>
+    <form id="wm-send-form" class="wm-send-grid">
+      <div class="form-field">
+        <label for="wm-send-source">Source URL (jouw blogpost die linkt naar target)</label>
+        <input id="wm-send-source" type="url" required value="<%= posts[0] ? `${baseUrl}/blog/${posts[0].slug}` : `${baseUrl}/blog` %>" />
+      </div>
+      <div class="form-field">
+        <label for="wm-send-target">Target URL (doelpagina met Webmention-endpoint)</label>
+        <input id="wm-send-target" type="url" required placeholder="https://webmention.rocks/test/1" />
+      </div>
+      <div style="display:flex; align-items:flex-end;">
+        <button type="submit" class="btn btn-primary" style="width:100%;">Ontdek endpoint &amp; verstuur</button>
+      </div>
+    </form>
+    <div id="wm-send-result" class="alert hidden" style="margin-top:0.85rem; margin-bottom:0;"></div>
+  </div>
+
+  <div class="rss-grid">
+    <!-- Received Webmentions -->
+    <div>
+      <h2>Ontvangen Webmentions (<%= received.length %>)</h2>
+      <% if (received.length) { %>
+        <div class="wm-list">
+          <% received.forEach(m => { %>
+            <article class="wm-card">
+              <div class="wm-mention-line">
+                <span class="tag <%= m.type === 'reply' ? 'tag-soft' : '' %>"><%= m.type %></span>
+                <strong><%= m.author?.name || 'Onbekend' %></strong>
+                <span class="muted">→</span>
+                <a href="<%= m.targetPath %>#webmentions"><%= m.targetTitle || m.targetPath %></a>
+              </div>
+              <% if (m.content) { %>
+                <p class="wm-content"><%= m.content %></p>
+              <% } %>
+              <div class="wm-meta">
+                <a href="<%= m.source %>" target="_blank" rel="noopener" class="mono"><%= m.source %> ↗</a>
+                <span>·</span>
+                <span><%= formatDate(m.receivedAt || m.publishedAt) %></span>
+              </div>
+            </article>
+          <% }) %>
+        </div>
+      <% } else { %>
+        <div class="info-card">
+          <p class="muted" style="margin:0;">Nog geen Webmentions ontvangen. Open een <a href="/blog">blogpost</a> en klik op <em>+ Test Reactie</em> of <em>+ Test Like</em> om de W3C-verificatie live te testen!</p>
+        </div>
+      <% } %>
+    </div>
+
+    <!-- Sent Webmentions Log -->
+    <div>
+      <h2>Verstuurde Webmentions (<%= sent.length %>)</h2>
+      <% if (sent.length) { %>
+        <div class="wm-list">
+          <% sent.forEach(s => { %>
+            <article class="wm-card">
+              <div class="wm-mention-line">
+                <span class="status-badge <%= s.ok ? 'done' : 'dropped' %>"><%= s.ok ? `OK (${s.httpStatus})` : (s.httpStatus ? `HTTP ${s.httpStatus}` : 'Geen endpoint') %></span>
+                <a href="<%= s.target %>" target="_blank" rel="noopener" class="mono"><%= s.target %> ↗</a>
+              </div>
+              <p class="muted" style="margin:0.35rem 0; font-size:0.84rem;"><%= s.message %></p>
+              <div class="wm-meta mono">
+                <% if (s.endpoint) { %>
+                  <span>Endpoint: <%= s.endpoint %> (<%= s.discoveredVia %>)</span>
+                <% } else { %>
+                  <span>Bron: <%= s.source %></span>
+                <% } %>
+              </div>
+            </article>
+          <% }) %>
+        </div>
+      <% } else { %>
+        <div class="info-card">
+          <p class="muted" style="margin:0;">Nog geen uitgaande Webmentions verstuurd. Publiceer een blogpost met een URL of gebruik het formulier hierboven.</p>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</section>
+
+<script type="module" src="/js/webmentions.js"></script>
+<%- include('partials/footer') %>

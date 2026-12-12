@@ -3,7 +3,7 @@
  *
  * Orchestrates:
  *  1. Webcam + TensorFlow.js MoveNet MultiPose Lightning (up to 6 people)
- *  2. Live 11-pose classification + crowd counting (pose-classifier.js)
+ *  2. Live 12-pose classification + crowd counting (pose-classifier.js)
  *  3. Real-time Comunica SPARQL pose matching (/api/poses/match) with temporal hysteresis
  *  4. Multi-frame calibration management (/api/calibration)
  *  5. Zero-latency sync to /projection/stage via BroadcastChannel('lia-projection')
@@ -13,12 +13,25 @@ import {
   analyzeScene,
   POSE_LABELS_NL,
   GROUP_LABELS_NL,
-  SKELETON_EDGES,
 } from './pose-classifier.js';
+import {
+  createPoseSmoother,
+  drawAnatomicalSkeleton,
+} from './skeleton-renderer.js';
+import {
+  PERSON_COLORS,
+  escapeHtml,
+  populateCameraSelect,
+  createMoveNetDetector,
+  openWebcamStream,
+  buildPoseMatchUrl,
+  fetchCalibration,
+  storeCalibration,
+  resetCalibration,
+} from './client-utils.js';
 
 const channel = new BroadcastChannel('lia-projection');
-const PERSON_COLORS = ['#e06d53', '#4ea8b8', '#e8b948', '#83c98d', '#c77dff', '#ff8fab'];
-const FRAME_COLORS = ['#e06d53', '#4ea8b8', '#e8b948', '#83c98d', '#c77dff', '#ff8fab'];
+const FRAME_COLORS = PERSON_COLORS;
 
 // DOM references
 const btnStartCam = document.getElementById('btn-start-cam');
@@ -68,22 +81,17 @@ let latestMatches = [];
 let latestSkeletons = []; // normalized [0..1] skeletons for stage overlay
 let pinnedPaintingId = null;
 
-// Temporal smoothing so paintings switch smoothly (<1s) without single-frame flicker
+// Temporal smoothing & live rotation state
+const smoothPoses = createPoseSmoother(0.42);
 let lastCommittedSignature = '';
 let pendingSignature = '';
 let pendingSince = 0;
-const HYSTERESIS_MS = 450;
+let neutralRotateIdx = 0;
+let lastNeutralRotateAt = performance.now();
+const HYSTERESIS_MS = 380;
 
 let fpsFrameCount = 0;
 let fpsLastTime = performance.now();
-
-function escapeHtml(str = '') {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 function setStatus(text, state = 'idle') {
   modelStatus.textContent = text;
@@ -94,16 +102,8 @@ function setStatus(text, state = 'idle') {
  * Load calibration from server (falls back to localStorage)
  */
 async function loadCalibration() {
-  try {
-    const res = await fetch('/api/calibration');
-    calibration = await res.json();
-  } catch {
-    const cached = localStorage.getItem('lia-calibration');
-    if (cached) calibration = JSON.parse(cached);
-  }
+  calibration = await fetchCalibration();
   if (!calibration) return;
-
-  localStorage.setItem('lia-calibration', JSON.stringify(calibration));
   syncSettingsUI();
   renderFramesList();
   broadcastState();
@@ -111,17 +111,8 @@ async function loadCalibration() {
 
 async function saveCalibration() {
   if (!calibration) return;
-  localStorage.setItem('lia-calibration', JSON.stringify(calibration));
   channel.postMessage({ type: 'calibration', calibration });
-  try {
-    await fetch('/api/calibration', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(calibration),
-    });
-  } catch (err) {
-    console.warn('Could not persist calibration to server:', err);
-  }
+  await storeCalibration(calibration);
 }
 
 function syncSettingsUI() {
@@ -136,22 +127,7 @@ function syncSettingsUI() {
 }
 
 async function populateCameras() {
-  if (!cameraSelect || !navigator.mediaDevices?.enumerateDevices) return;
-  try {
-    const devices = await navigator.mediaDevices.enumerateDevices();
-    const cams = devices.filter((d) => d.kind === 'videoinput');
-    const savedId = localStorage.getItem('lia-camera-id') || '';
-    cameraSelect.innerHTML =
-      '<option value="">Standaard webcam</option>' +
-      cams
-        .map(
-          (c, i) =>
-            `<option value="${escapeHtml(c.deviceId)}" ${c.deviceId === savedId ? 'selected' : ''}>${escapeHtml(c.label || `Camera ${i + 1}`)}</option>`
-        )
-        .join('');
-  } catch {
-    // Ignore permission errors before first getUserMedia
-  }
+  await populateCameraSelect(cameraSelect, 'lia-camera-id');
 }
 
 function computeViewerFocus(skeletons) {
@@ -199,19 +175,20 @@ function renderFramesList() {
   });
 }
 
+let matchRequest = 0;
+
 /**
- * Query Comunica SPARQL Pose Matcher (/api/poses/match)
+ * Query Comunica SPARQL Pose Matcher (/api/poses/match) with continuous confidences & variety
  */
-async function queryMatches(poses, personCount) {
-  const params = new URLSearchParams();
-  if (poses.length) params.set('poses', poses.join(','));
-  params.set('persons', String(personCount));
-  const url = `/api/poses/match?${params.toString()}`;
+async function queryMatches(poses, personCount, confidences = {}, rotate = 0) {
+  const request = ++matchRequest;
+  const url = buildPoseMatchUrl({ poses, confidences, personCount, rotate });
   matchQueryInfo.textContent = url;
 
   try {
     const res = await fetch(url);
     const data = await res.json();
+    if (request !== matchRequest) return; // a newer pose was asked in the meantime
     let matches = data.matches || [];
 
     // Optional manual pin override for demos
@@ -293,13 +270,14 @@ function broadcastState(sceneMeta = null) {
     skeletons: latestSkeletons,
     focus: computeViewerFocus(latestSkeletons),
     scene: sceneMeta,
+    live: webcamActive, // the stage only shares matches of real visitors, not of the simulation
   });
 }
 
 /**
- * Draw normalized or pixel MoveNet skeletons on the control studio canvas
+ * Draw smoothed anatomical skeletons + museum viewfinder brackets on the control canvas
  */
-function drawCameraFrame(rawPoses, perPerson) {
+function drawCameraFrame(perPerson) {
   const w = canvas.width;
   const h = canvas.height;
   const mirror = optMirror.checked;
@@ -318,63 +296,47 @@ function drawCameraFrame(rawPoses, perPerson) {
   }
   ctx.restore();
 
-  const sx = w / (video.videoWidth || w);
-  const sy = h / (video.videoHeight || h);
+  // Slight dark scrim so the viewfinder brackets and skeleton glow pop cleanly
+  ctx.fillStyle = 'rgba(10, 9, 8, 0.14)';
+  ctx.fillRect(0, 0, w, h);
+
+  const vw = video.videoWidth || w;
+  const vh = video.videoHeight || h;
+  const srcAspect = vw / Math.max(vh, 1);
 
   const normalizedForStage = [];
 
   perPerson.forEach((entry, idx) => {
     const color = PERSON_COLORS[idx % PERSON_COLORS.length];
-    const kpMap = {};
     const normMap = {};
 
     for (const kp of entry.pose.keypoints || []) {
-      if ((kp.score ?? 0) < 0.25) continue;
-      const px = mirror ? w - kp.x * sx : kp.x * sx;
-      const py = kp.y * sy;
-      kpMap[kp.name] = { x: px, y: py, score: kp.score };
-      normMap[kp.name] = { x: px / w, y: py / h };
-    }
-    normalizedForStage.push({ color, keypoints: normMap });
-
-    // Draw bones
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    for (const [a, b] of SKELETON_EDGES) {
-      if (kpMap[a] && kpMap[b]) {
-        ctx.moveTo(kpMap[a].x, kpMap[a].y);
-        ctx.lineTo(kpMap[b].x, kpMap[b].y);
-      }
-    }
-    ctx.stroke();
-
-    // Draw joints
-    for (const pt of Object.values(kpMap)) {
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      if ((kp.score ?? 0) < 0.24) continue;
+      const nx = mirror ? 1 - kp.x / vw : kp.x / vw;
+      const ny = kp.y / vh;
+      normMap[kp.name] = { x: nx, y: ny };
     }
 
-    // Person label pill above head/shoulders
-    const anchor = kpMap.nose || kpMap.left_shoulder || kpMap.right_shoulder;
-    if (anchor) {
-      const label = `#${idx + 1}: ${entry.poses.map((p) => POSE_LABELS_NL[p] || p).join(', ')}`;
-      ctx.font = '600 12px Inter, sans-serif';
-      const tw = ctx.measureText(label).width + 14;
-      const bx = Math.max(6, Math.min(w - tw - 6, anchor.x - tw / 2));
-      const by = Math.max(24, anchor.y - 26);
-      ctx.fillStyle = 'rgba(20, 19, 17, 0.85)';
-      ctx.fillRect(bx, by - 16, tw, 22);
-      ctx.fillStyle = color;
-      ctx.fillRect(bx, by - 16, 4, 22);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(label, bx + 9, by - 1);
-    }
+    const skelObj = {
+      color,
+      keypoints: normMap,
+      poses: entry.poses,
+      confidence: entry.topScore,
+      personNum: idx + 1,
+      srcAspect,
+    };
+    normalizedForStage.push(skelObj);
+
+    drawAnatomicalSkeleton(ctx, skelObj, {
+      width: w,
+      height: h,
+      srcAspect,
+      preserveAspect: false,
+      showFrame: true,
+      showLabel: true,
+      boneWidth: 4,
+      glow: 12,
+    });
   });
 
   latestSkeletons = normalizedForStage;
@@ -445,6 +407,11 @@ function buildSyntheticSkeletons(poses, personCount) {
         k.right_elbow = { x: cx + 0.12 * sc, y: shY + 0.02 };
         k.left_wrist = { x: cx - 0.035 * sc, y: shY - 0.09 * sc };
         k.right_wrist = { x: cx + 0.035 * sc, y: shY - 0.09 * sc };
+      } else if (poseSet.has('BothArmsRaised')) {
+        k.left_elbow = { x: cx - 0.12 * sc, y: shY - 0.09 * sc };
+        k.left_wrist = { x: cx - 0.13 * sc, y: shY - 0.22 * sc };
+        k.right_elbow = { x: cx + 0.12 * sc, y: shY - 0.09 * sc };
+        k.right_wrist = { x: cx + 0.13 * sc, y: shY - 0.22 * sc };
       } else if (isRaised) {
         k.right_elbow = { x: cx + 0.12 * sc, y: shY - 0.09 * sc };
         k.right_wrist = { x: cx + 0.13 * sc, y: shY - 0.22 * sc };
@@ -459,7 +426,14 @@ function buildSyntheticSkeletons(poses, personCount) {
       }
     }
 
-    skeletons.push({ color: PERSON_COLORS[i % PERSON_COLORS.length], keypoints: k });
+    skeletons.push({
+      color: PERSON_COLORS[i % PERSON_COLORS.length],
+      keypoints: k,
+      poses,
+      confidence: 0.92,
+      personNum: i + 1,
+      srcAspect: 4 / 3,
+    });
   }
   return skeletons;
 }
@@ -484,32 +458,44 @@ async function detectionLoop() {
         maxPoses: 6,
         flipHorizontal: false,
       });
-      const scene = analyzeScene(rawPoses, {
+      const smoothed = smoothPoses(rawPoses);
+      const scene = analyzeScene(smoothed, {
         width: video.videoWidth || 640,
         height: video.videoHeight || 480,
       });
 
-      drawCameraFrame(rawPoses, scene.perPerson);
+      drawCameraFrame(scene.perPerson);
       updateDetectedUI(scene.poses, scene.personCount, scene.groupSize);
 
-      // Push live skeletons + person center position continuously to the projector stage
+      // Compute continuous live similarity boost from current top pose confidence
+      // so the p5.js emoji mosaic sharpens smoothly as you raise/hold your pose!
+      const primaryConf = scene.poses[0] ? scene.confidences[scene.poses[0]] || 0.65 : 0.4;
       channel.postMessage({
         type: 'skeletons',
         skeletons: latestSkeletons,
         focus: computeViewerFocus(latestSkeletons),
+        liveConfidence: primaryConf,
         scene: { poses: scene.poses, personCount: scene.personCount, groupSize: scene.groupSize },
       });
 
-      // Hysteresis: commit a new Comunica pose match once stable for HYSTERESIS_MS
-      const signature = `${scene.groupSize}:${scene.poses.join(',')}`;
+      // Gentle variety rotation every 10s when standing neutrally so it never feels stuck
       const now = performance.now();
+      const isNeutral = scene.poses.length === 0 || scene.poses.every((p) => p === 'Standing' || p === 'CloseUp');
+      if (isNeutral && scene.personCount > 0 && now - lastNeutralRotateAt > 10000) {
+        lastNeutralRotateAt = now;
+        neutralRotateIdx++;
+        lastCommittedSignature = '';
+      }
+
+      // Hysteresis: commit a new Comunica pose match once stable for HYSTERESIS_MS
+      const signature = `${scene.groupSize}:${scene.poses.join(',')}:${isNeutral ? neutralRotateIdx : 0}`;
       if (signature !== lastCommittedSignature && scene.personCount > 0) {
         if (signature !== pendingSignature) {
           pendingSignature = signature;
           pendingSince = now;
         } else if (now - pendingSince >= HYSTERESIS_MS) {
           lastCommittedSignature = signature;
-          queryMatches(scene.poses, scene.personCount);
+          queryMatches(scene.poses, scene.personCount, scene.confidences, isNeutral ? neutralRotateIdx : 0);
         }
       }
 
@@ -533,32 +519,13 @@ async function startWebcam() {
   setStatus('TensorFlow.js & MoveNet MultiPose worden geladen…', 'loading');
 
   try {
-    if (!window.tf || !window.poseDetection) {
-      throw new Error('TensorFlow.js scripts zijn nog niet geladen. Controleer je internetverbinding.');
-    }
-
-    await window.tf.ready();
     if (!detector) {
-      detector = await window.poseDetection.createDetector(
-        window.poseDetection.SupportedModels.MoveNet,
-        {
-          modelType: window.poseDetection.movenet.modelType.MULTIPOSE_LIGHTNING,
-          enableTracking: true,
-          trackerType: window.poseDetection.TrackerType.BoundingBox,
-        }
-      );
+      detector = await createMoveNetDetector();
     }
 
     setStatus('Webcam wordt geopend…', 'loading');
     const chosenDeviceId = cameraSelect?.value || localStorage.getItem('lia-camera-id') || '';
-    const videoConstraints = chosenDeviceId
-      ? { deviceId: { ideal: chosenDeviceId }, width: { ideal: 640 }, height: { ideal: 480 } }
-      : { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' };
-
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: videoConstraints,
-      audio: false,
-    });
+    stream = await openWebcamStream(chosenDeviceId);
     await populateCameras();
     video.srcObject = stream;
     await video.play();
@@ -645,9 +612,7 @@ btnAddFrame?.addEventListener('click', () => {
 });
 
 btnResetCal?.addEventListener('click', async () => {
-  const res = await fetch('/api/calibration/reset', { method: 'POST' });
-  calibration = await res.json();
-  localStorage.setItem('lia-calibration', JSON.stringify(calibration));
+  calibration = await resetCalibration();
   syncSettingsUI();
   renderFramesList();
   channel.postMessage({ type: 'calibration', calibration });

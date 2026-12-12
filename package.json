@@ -1,15 +1,23 @@
 {
   "name": "life-imitates-art",
-  "version": "0.1.0",
-  "description": "Life Imitates Art — Linked Data, SPARQL, RSS, Webmention, Interactive Generative Art, ActivityPub, Projection Mapping & Solid",
+  "version": "1.0.0",
+  "description": "Life Imitates Art — Het virtueel en geprojecteerd museum dat je nadoet (Linked Data/Comunica, RSS 2.0, Webmention, ActivityPub, Interactive Projection Mapping & p5.js Generative Art).",
+  "author": "Julian Van Deynse",
+  "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": ">=22.9.0"
+  },
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js",
+    "dev": "node --watch --env-file-if-exists=.env server.js",
+    "test": "node --test",
+    "keys": "node scripts/print-ap-keys.js",
     "harvest": "node scripts/harvest-wikidata.js"
   },
   "dependencies": {
     "@comunica/query-sparql": "^5.5.1",
+    "cheerio": "^1.2.0",
     "ejs": "^3.1.10",
     "express": "^5.1.0",
     "n3": "^2.13.12"

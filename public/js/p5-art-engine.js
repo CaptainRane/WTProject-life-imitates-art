@@ -23,6 +23,34 @@ export function toProxiedImageUrl(rawUrl) {
 }
 
 /**
+ * Drawing an emoji as text is slow: a fine raster on a full HD screen has 20,000 of them.
+ * So each emoji is drawn once per cell size, and after that copied as a small image.
+ */
+const spriteCache = new Map(); // cell size -> Map(emoji -> canvas)
+
+function getEmojiSprite(emoji, cellSize) {
+  let sprites = spriteCache.get(cellSize);
+  if (!sprites) {
+    sprites = new Map();
+    spriteCache.set(cellSize, sprites);
+  }
+  let sprite = sprites.get(emoji);
+  if (!sprite) {
+    const size = Math.ceil(cellSize * 1.3); // some emoji are wider than their font size
+    sprite = document.createElement('canvas');
+    sprite.width = size;
+    sprite.height = size;
+    const ctx = sprite.getContext('2d');
+    ctx.font = `${cellSize * 0.88}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(emoji, size / 2, size / 2 + cellSize * 0.04);
+    sprites.set(emoji, sprite);
+  }
+  return sprite;
+}
+
+/**
  * Create a p5.js generative art sketch inside `containerEl`.
  */
 export function createPaintingArtSketch(containerEl, initialOpts = {}) {
@@ -58,6 +86,8 @@ export function createPaintingArtSketch(containerEl, initialOpts = {}) {
   let sampleH = 180;
   let distW = 240;
   let distH = 240;
+  let emojiOnly = false;     // True while exporting: hides the sharp painting
+  let tileCanvas = null;     // One pixel per cell: the flat colors behind the emoji
   let srcDistPixels = null;  // Cached Uint8ClampedArray copy of original pixels for distortion
 
   function prepareImageBuffers(p, img) {
@@ -138,11 +168,14 @@ export function createPaintingArtSketch(containerEl, initialOpts = {}) {
   }
 
   function drawEmojiMosaic(p, withDistortion = false) {
+    // On a big screen the cells grow along: same look as on a laptop, and still 30+ fps
+    const screenScale = Math.max(1, Math.min(p.width, p.height) / 720);
     const cellSize = state.manualCellSize
       ? Math.max(8, Math.min(56, state.manualCellSize))
-      : scoreToCellSize(state.currentSimilarity, 10, 40);
+      : Math.round(scoreToCellSize(state.currentSimilarity, 10, 40) * screenScale);
 
-    const sharpBlend = state.manualCellSize ? 0 : scoreToSharpBlend(state.currentSimilarity);
+    const sharpBlend =
+      state.manualCellSize || emojiOnly ? 0 : scoreToSharpBlend(state.currentSimilarity);
 
     // If similarity is practically 100%, skip emoji drawing for max crispness & FPS
     if (sharpBlend >= 0.99 && !withDistortion) {
@@ -159,9 +192,14 @@ export function createPaintingArtSketch(containerEl, initialOpts = {}) {
     const radius = Math.min(p.width, p.height) * 0.34;
     const strength = state.distortionStrength * 28;
 
-    p.noStroke();
-    p.textAlign(p.CENTER, p.CENTER);
-    p.textSize(cellSize * 0.88);
+    const ctx = p.drawingContext;
+    tileCanvas ||= document.createElement('canvas');
+    tileCanvas.width = cols;
+    tileCanvas.height = rows;
+    const tileCtx = tileCanvas.getContext('2d');
+    const tiles = tileCtx.createImageData(cols, rows);
+    const sprites = new Array(cols * rows);
+    let i = 0;
 
     for (let row = 0; row < rows; row++) {
       const cy = row * cellSize + cellSize * 0.5;
@@ -189,14 +227,20 @@ export function createPaintingArtSketch(containerEl, initialOpts = {}) {
           }
         }
 
-        // Subtle matching color tile underneath so there are zero dark gaps
-        p.fill(r, g, b);
-        p.rect(drawX - cellSize * 0.5, drawY - cellSize * 0.5, cellSize + 0.6, cellSize + 0.6);
-
-        // Closest perceptual emoji on top
-        p.fill(255);
-        p.text(rgbToEmoji(r, g, b), drawX, drawY + cellSize * 0.04);
+        tiles.data.set([r, g, b, 255], i * 4);
+        sprites[i++] = { sprite: getEmojiSprite(rgbToEmoji(r, g, b), cellSize), x: drawX, y: drawY };
       }
+    }
+
+    // Matching color tiles underneath, so there are no dark gaps between the emoji
+    tileCtx.putImageData(tiles, 0, 0);
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(tileCanvas, 0, 0, cols * cellSize, rows * cellSize);
+    ctx.restore();
+
+    for (const { sprite, x, y } of sprites) {
+      ctx.drawImage(sprite, x - sprite.width / 2, y - sprite.height / 2);
     }
 
     // Smooth cross-fade into the crisp original painting as pose approaches 100%!
@@ -348,8 +392,15 @@ export function createPaintingArtSketch(containerEl, initialOpts = {}) {
         p5Instance.saveCanvas(filename, 'png');
       }
     },
-    getCanvasDataUrl() {
-      return p5Instance?.canvas?.toDataURL('image/png') || '';
+    /** PNG of the emoji version, even when the screen currently shows the sharp painting. */
+    getEmojiDataUrl() {
+      if (!p5Instance || !sampleReady) return '';
+      const p = p5Instance;
+      emojiOnly = true;
+      drawEmojiMosaic(p, false);
+      const url = p.canvas.toDataURL('image/png');
+      emojiOnly = false;
+      return url;
     },
     getFps() {
       return state.fps;

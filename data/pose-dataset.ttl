@@ -97,9 +97,9 @@ wd:Q29530 a lia:CuratedPainting ;
 
 wd:Q1091086 a lia:CuratedPainting ;
     lia:titleNl "De derde mei 1808"@nl ;
-    lia:hasPose lia:ArmsRaised , lia:Kneeling ;
+    lia:hasPose lia:BothArmsRaised , lia:Kneeling ;
     lia:groupSize lia:Crowd ;
-    lia:poseNote "Een geknielde man in een wit hemd steekt de armen omhoog voor een vuurpeloton."@nl .
+    lia:poseNote "Een geknielde man in een wit hemd steekt beide armen hoog omhoog voor een vuurpeloton."@nl .
 
 wd:Q603751 a lia:CuratedPainting ;
     lia:titleNl "De boerenbruiloft"@nl ;
