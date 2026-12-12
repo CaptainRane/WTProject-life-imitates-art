@@ -302,9 +302,7 @@ function drawSkeletonOverlays() {
       drawAnatomicalSkeleton(c, skel, {
         width: FRAME_W,
         height: FRAME_H,
-        srcAspect: skel.srcAspect || 4 / 3,
-        preserveAspect: true,
-        showFrame: true,
+        srcAspect: skel.srcAspect,
         showLabel: false,
         boneWidth: 6,
         glow: 16,

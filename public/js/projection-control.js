@@ -4,6 +4,7 @@ import {
   analyzeScene,
   POSE_LABELS_NL,
   GROUP_LABELS_NL,
+  groupSizeFor,
 } from './pose-classifier.js';
 import {
   createPoseSmoother,
@@ -20,47 +21,48 @@ import {
   storeCalibration,
   resetCalibration,
 } from './client-utils.js';
+import { simulateSkeletons } from './simulation.js';
 
 const channel = new BroadcastChannel('lia-projection');
-const FRAME_COLORS = PERSON_COLORS;
 
 // Elementen
-const btnStartCam = document.getElementById('btn-start-cam');
-const btnStopCam = document.getElementById('btn-stop-cam');
-const btnOpenStage = document.getElementById('btn-open-stage');
-const btnToggleCal = document.getElementById('btn-toggle-cal');
-const btnAddFrame = document.getElementById('btn-add-frame');
-const btnResetCal = document.getElementById('btn-reset-cal');
+const byId = (id) => document.getElementById(id);
+const btnStartCam = byId('btn-start-cam');
+const btnStopCam = byId('btn-stop-cam');
+const btnOpenStage = byId('btn-open-stage');
+const btnToggleCal = byId('btn-toggle-cal');
+const btnAddFrame = byId('btn-add-frame');
+const btnResetCal = byId('btn-reset-cal');
 
-const modelDot = document.getElementById('model-dot');
-const modelStatus = document.getElementById('model-status');
-const metricPersons = document.getElementById('metric-persons');
-const metricGroup = document.getElementById('metric-group');
-const metricFps = document.getElementById('metric-fps');
-const metricScore = document.getElementById('metric-score');
-const modeBadge = document.getElementById('mode-badge');
+const modelDot = byId('model-dot');
+const modelStatus = byId('model-status');
+const metricPersons = byId('metric-persons');
+const metricGroup = byId('metric-group');
+const metricFps = byId('metric-fps');
+const metricScore = byId('metric-score');
+const modeBadge = byId('mode-badge');
 
-const video = document.getElementById('webcam-video');
-const canvas = document.getElementById('webcam-canvas');
+const video = byId('webcam-video');
+const canvas = byId('webcam-canvas');
 const ctx = canvas.getContext('2d');
-const cameraPlaceholder = document.getElementById('camera-placeholder');
-const detectedPosesList = document.getElementById('detected-poses-list');
+const cameraPlaceholder = byId('camera-placeholder');
+const detectedPosesList = byId('detected-poses-list');
 
-const optMirror = document.getElementById('opt-mirror');
-const cameraSelect = document.getElementById('camera-select');
-const optArtEffect = document.getElementById('opt-art-effect');
-const optSkeletonMode = document.getElementById('opt-skeleton-mode');
-const optSkeletonOpacity = document.getElementById('opt-skeleton-opacity');
-const optSkeletonOpacityVal = document.getElementById('opt-skeleton-opacity-val');
-const optShowCaption = document.getElementById('opt-show-caption');
-const btnStageExport = document.getElementById('btn-stage-export');
+const optMirror = byId('opt-mirror');
+const cameraSelect = byId('camera-select');
+const optArtEffect = byId('opt-art-effect');
+const optSkeletonMode = byId('opt-skeleton-mode');
+const optSkeletonOpacity = byId('opt-skeleton-opacity');
+const optSkeletonOpacityVal = byId('opt-skeleton-opacity-val');
+const optShowCaption = byId('opt-show-caption');
+const btnStageExport = byId('btn-stage-export');
 
-const simPersons = document.getElementById('sim-persons');
-const simPersonsVal = document.getElementById('sim-persons-val');
-const simPosesGrid = document.getElementById('sim-poses-grid');
-const framesList = document.getElementById('frames-list');
-const matchesList = document.getElementById('matches-list');
-const matchQueryInfo = document.getElementById('match-query-info');
+const simPersons = byId('sim-persons');
+const simPersonsVal = byId('sim-persons-val');
+const simPosesGrid = byId('sim-poses-grid');
+const framesList = byId('frames-list');
+const matchesList = byId('matches-list');
+const matchQueryInfo = byId('match-query-info');
 
 // Toestand
 let detector = null;
@@ -103,19 +105,21 @@ async function saveCalibration() {
   await storeCalibration(calibration);
 }
 
+function saveSetting(name, value) {
+  if (!calibration) return;
+  calibration.settings[name] = value;
+  saveCalibration();
+}
+
 function syncSettingsUI() {
   const s = calibration?.settings || {};
   optMirror.checked = s.mirrorCamera !== false;
-  if (optArtEffect) optArtEffect.value = s.artEffect || 'emoji';
+  optArtEffect.value = s.artEffect || 'emoji';
   optSkeletonMode.value = s.skeletonMode || 'auto';
   const opPct = Math.round((s.skeletonOpacity ?? 0.78) * 100);
   optSkeletonOpacity.value = String(opPct);
   optSkeletonOpacityVal.textContent = `${opPct}%`;
   optShowCaption.checked = s.showCaption !== false;
-}
-
-async function populateCameras() {
-  await populateCameraSelect(cameraSelect, 'lia-camera-id');
 }
 
 function computeViewerFocus(skeletons) {
@@ -166,6 +170,12 @@ function renderFramesList() {
 // Schilderij zoeken
 let matchRequest = 0;
 
+function pinnedFirst(matches) {
+  const pinned = matches.find((m) => m.painting.id === pinnedPaintingId);
+  if (!pinned || pinned === matches[0]) return matches;
+  return [{ ...pinned, similarity: 1 }, ...matches.filter((m) => m !== pinned)];
+}
+
 async function queryMatches(poses, personCount, confidences = {}, rotate = 0) {
   const request = ++matchRequest;
   const url = buildPoseMatchUrl({ poses, confidences, personCount, rotate });
@@ -175,21 +185,10 @@ async function queryMatches(poses, personCount, confidences = {}, rotate = 0) {
     const res = await fetch(url);
     const data = await res.json();
     if (request !== matchRequest) return;
-    const matches = data.matches || [];
 
-    if (pinnedPaintingId) {
-      const idx = matches.findIndex((m) => m.painting.id === pinnedPaintingId);
-      if (idx > 0) {
-        const [pinned] = matches.splice(idx, 1);
-        matches.unshift({ ...pinned, similarity: 1 });
-      }
-    }
-
-    latestMatches = matches;
-    const topScore = matches[0]?.similarity ?? 0;
-    metricScore.textContent = `${Math.round(topScore * 100)}%`;
-
-    renderMatchesList(matches.slice(0, 5));
+    latestMatches = pinnedFirst(data.matches);
+    metricScore.textContent = `${Math.round(latestMatches[0].similarity * 100)}%`;
+    renderMatchesList(latestMatches.slice(0, 5));
     broadcastState({ poses, personCount, groupSize: data.targetGroupSize });
   } catch (err) {
     console.error('Pose match API failed:', err);
@@ -232,17 +231,11 @@ function renderMatchesList(topMatches) {
       pinnedPaintingId = pinnedPaintingId === id ? null : id;
       if (!webcamActive) {
         runSimulation();
-      } else {
-        if (pinnedPaintingId) {
-          const idx = latestMatches.findIndex((m) => m.painting.id === pinnedPaintingId);
-          if (idx > 0) {
-            const [pinned] = latestMatches.splice(idx, 1);
-            latestMatches.unshift({ ...pinned, similarity: 1 });
-          }
-        }
-        renderMatchesList(latestMatches.slice(0, 5));
-        broadcastState();
+        return;
       }
+      latestMatches = pinnedFirst(latestMatches);
+      renderMatchesList(latestMatches.slice(0, 5));
+      broadcastState();
     });
   });
 }
@@ -312,10 +305,7 @@ function drawCameraFrame(perPerson) {
     drawAnatomicalSkeleton(ctx, skelObj, {
       width: w,
       height: h,
-      srcAspect,
       preserveAspect: false,
-      showFrame: true,
-      showLabel: true,
       boneWidth: 4,
       glow: 12,
     });
@@ -325,98 +315,6 @@ function drawCameraFrame(perPerson) {
 }
 
 // Simulatie
-function buildSyntheticSkeletons(poses, personCount) {
-  const count = Math.min(personCount, 6);
-  const skeletons = [];
-  const poseSet = new Set(poses);
-
-  for (let i = 0; i < count; i++) {
-    const cx = count === 1 ? 0.5 : 0.18 + (i / (count - 1)) * 0.64;
-    const sc = count > 3 ? 0.72 : 1;
-    const isReclining = poseSet.has('Reclining');
-    const isBending = poseSet.has('Bending');
-    const isSitting = poseSet.has('Sitting');
-    const isRaised = poseSet.has('ArmsRaised');
-    const isFace = poseSet.has('HandsOnFace');
-    const isSpread = poseSet.has('ArmsOutstretched');
-    const isTogether = poseSet.has('HandsTogether');
-
-    let k;
-    if (isReclining) {
-      k = {
-        nose: { x: cx - 0.25 * sc, y: 0.58 },
-        left_shoulder: { x: cx - 0.16 * sc, y: 0.55 },
-        right_shoulder: { x: cx - 0.16 * sc, y: 0.63 },
-        left_elbow: { x: cx - 0.12 * sc, y: 0.44 },
-        right_elbow: { x: cx - 0.12 * sc, y: 0.72 },
-        left_wrist: { x: cx - 0.08 * sc, y: 0.36 },
-        right_wrist: { x: cx - 0.08 * sc, y: 0.8 },
-        left_hip: { x: cx + 0.04 * sc, y: 0.56 },
-        right_hip: { x: cx + 0.04 * sc, y: 0.63 },
-        left_knee: { x: cx + 0.18 * sc, y: 0.56 },
-        right_knee: { x: cx + 0.18 * sc, y: 0.63 },
-        left_ankle: { x: cx + 0.3 * sc, y: 0.57 },
-        right_ankle: { x: cx + 0.3 * sc, y: 0.63 },
-      };
-    } else {
-      const shY = isBending ? 0.46 : 0.32;
-      const shDx = isBending ? 0.11 * sc : 0;
-      const hipY = 0.58;
-      const kneeY = isSitting ? 0.61 : 0.76;
-      const ankleY = 0.91;
-
-      k = {
-        nose: { x: cx + shDx * 1.4, y: shY - 0.11 * sc },
-        left_shoulder: { x: cx + shDx - 0.07 * sc, y: shY },
-        right_shoulder: { x: cx + shDx + 0.07 * sc, y: shY },
-        left_elbow: { x: cx + shDx - 0.11 * sc, y: shY + 0.12 * sc },
-        right_elbow: { x: cx + shDx + 0.11 * sc, y: shY + 0.12 * sc },
-        left_wrist: { x: cx + shDx - 0.12 * sc, y: shY + 0.24 * sc },
-        right_wrist: { x: cx + shDx + 0.12 * sc, y: shY + 0.24 * sc },
-        left_hip: { x: cx - 0.05 * sc, y: hipY },
-        right_hip: { x: cx + 0.05 * sc, y: hipY },
-        left_knee: { x: cx - (isSitting ? 0.09 : 0.05) * sc, y: kneeY },
-        right_knee: { x: cx + (isSitting ? 0.09 : 0.05) * sc, y: kneeY },
-        left_ankle: { x: cx - (isSitting ? 0.09 : 0.05) * sc, y: ankleY },
-        right_ankle: { x: cx + (isSitting ? 0.09 : 0.05) * sc, y: ankleY },
-      };
-
-      if (isFace) {
-        k.left_elbow = { x: cx - 0.12 * sc, y: shY + 0.02 };
-        k.right_elbow = { x: cx + 0.12 * sc, y: shY + 0.02 };
-        k.left_wrist = { x: cx - 0.035 * sc, y: shY - 0.09 * sc };
-        k.right_wrist = { x: cx + 0.035 * sc, y: shY - 0.09 * sc };
-      } else if (poseSet.has('BothArmsRaised')) {
-        k.left_elbow = { x: cx - 0.12 * sc, y: shY - 0.09 * sc };
-        k.left_wrist = { x: cx - 0.13 * sc, y: shY - 0.22 * sc };
-        k.right_elbow = { x: cx + 0.12 * sc, y: shY - 0.09 * sc };
-        k.right_wrist = { x: cx + 0.13 * sc, y: shY - 0.22 * sc };
-      } else if (isRaised) {
-        k.right_elbow = { x: cx + 0.12 * sc, y: shY - 0.09 * sc };
-        k.right_wrist = { x: cx + 0.13 * sc, y: shY - 0.22 * sc };
-      } else if (isSpread) {
-        k.left_elbow = { x: cx - 0.16 * sc, y: shY };
-        k.right_elbow = { x: cx + 0.16 * sc, y: shY };
-        k.left_wrist = { x: cx - 0.26 * sc, y: shY - 0.02 };
-        k.right_wrist = { x: cx + 0.26 * sc, y: shY - 0.02 };
-      } else if (isTogether) {
-        k.left_wrist = { x: cx - 0.015 * sc, y: shY + 0.18 * sc };
-        k.right_wrist = { x: cx + 0.015 * sc, y: shY + 0.18 * sc };
-      }
-    }
-
-    skeletons.push({
-      color: PERSON_COLORS[i % PERSON_COLORS.length],
-      keypoints: k,
-      poses,
-      confidence: 0.92,
-      personNum: i + 1,
-      srcAspect: 4 / 3,
-    });
-  }
-  return skeletons;
-}
-
 function updateDetectedUI(poses, personCount, groupSize) {
   metricPersons.textContent = String(personCount);
   metricGroup.textContent = GROUP_LABELS_NL[groupSize] || groupSize;
@@ -496,9 +394,9 @@ async function startWebcam() {
     }
 
     setStatus('Webcam wordt geopend…', 'loading');
-    const chosenDeviceId = cameraSelect?.value || localStorage.getItem('lia-camera-id') || '';
+    const chosenDeviceId = cameraSelect.value || localStorage.getItem('lia-camera-id') || '';
     stream = await openWebcamStream(chosenDeviceId);
-    await populateCameras();
+    await populateCameraSelect(cameraSelect, 'lia-camera-id');
     video.srcObject = stream;
     await video.play();
 
@@ -543,34 +441,33 @@ function runSimulation() {
   const count = Number(simPersons.value) || 1;
   simPersonsVal.textContent = String(count);
   const poses = [...simPosesGrid.querySelectorAll('input:checked')].map((el) => el.value);
-  const groupSize = count <= 1 ? 'Single' : count === 2 ? 'Couple' : count <= 5 ? 'SmallGroup' : 'Crowd';
 
-  latestSkeletons = buildSyntheticSkeletons(poses, count);
-  updateDetectedUI(poses, count, groupSize);
+  latestSkeletons = simulateSkeletons(poses, count);
+  updateDetectedUI(poses, count, groupSizeFor(count));
   queryMatches(poses, count);
 }
 
 // Knoppen
-btnStartCam?.addEventListener('click', startWebcam);
-btnStopCam?.addEventListener('click', stopWebcam);
+btnStartCam.addEventListener('click', startWebcam);
+btnStopCam.addEventListener('click', stopWebcam);
 
-btnOpenStage?.addEventListener('click', () => {
+btnOpenStage.addEventListener('click', () => {
   window.open('/projection/stage', 'lia-projector-stage', 'width=1280,height=720');
   setTimeout(() => broadcastState(), 600);
 });
 
-btnToggleCal?.addEventListener('click', () => {
+btnToggleCal.addEventListener('click', () => {
   channel.postMessage({ type: 'toggle-calibrate' });
 });
 
-btnAddFrame?.addEventListener('click', () => {
+btnAddFrame.addEventListener('click', () => {
   if (!calibration || calibration.frames.length >= 6) return;
   const idx = calibration.frames.length;
   const offset = (idx % 3) * 0.04;
   calibration.frames.push({
     id: `kader-${Date.now()}`,
     label: `Kader ${idx + 1} — Match #${idx + 1}`,
-    color: FRAME_COLORS[idx % FRAME_COLORS.length],
+    color: PERSON_COLORS[idx % PERSON_COLORS.length],
     matchRank: idx,
     corners: [
       { x: 0.25 + offset, y: 0.2 + offset },
@@ -583,20 +480,16 @@ btnAddFrame?.addEventListener('click', () => {
   saveCalibration();
 });
 
-btnResetCal?.addEventListener('click', async () => {
+btnResetCal.addEventListener('click', async () => {
   calibration = await resetCalibration();
   syncSettingsUI();
   renderFramesList();
   channel.postMessage({ type: 'calibration', calibration });
 });
 
-optMirror?.addEventListener('change', () => {
-  if (!calibration) return;
-  calibration.settings.mirrorCamera = optMirror.checked;
-  saveCalibration();
-});
+optMirror.addEventListener('change', () => saveSetting('mirrorCamera', optMirror.checked));
 
-cameraSelect?.addEventListener('change', () => {
+cameraSelect.addEventListener('change', () => {
   localStorage.setItem('lia-camera-id', cameraSelect.value);
   if (webcamActive) {
     stopWebcam();
@@ -604,38 +497,24 @@ cameraSelect?.addEventListener('change', () => {
   }
 });
 
-optArtEffect?.addEventListener('change', () => {
-  if (!calibration) return;
-  calibration.settings.artEffect = optArtEffect.value;
-  saveCalibration();
-});
+optArtEffect.addEventListener('change', () => saveSetting('artEffect', optArtEffect.value));
 
-btnStageExport?.addEventListener('click', () => {
+btnStageExport.addEventListener('click', () => {
   channel.postMessage({ type: 'export-png' });
 });
 
-optSkeletonMode?.addEventListener('change', () => {
-  if (!calibration) return;
-  calibration.settings.skeletonMode = optSkeletonMode.value;
-  saveCalibration();
-});
+optSkeletonMode.addEventListener('change', () => saveSetting('skeletonMode', optSkeletonMode.value));
 
-optSkeletonOpacity?.addEventListener('input', () => {
+optSkeletonOpacity.addEventListener('input', () => {
   const pct = Number(optSkeletonOpacity.value);
   optSkeletonOpacityVal.textContent = `${pct}%`;
-  if (!calibration) return;
-  calibration.settings.skeletonOpacity = pct / 100;
-  saveCalibration();
+  saveSetting('skeletonOpacity', pct / 100);
 });
 
-optShowCaption?.addEventListener('change', () => {
-  if (!calibration) return;
-  calibration.settings.showCaption = optShowCaption.checked;
-  saveCalibration();
-});
+optShowCaption.addEventListener('change', () => saveSetting('showCaption', optShowCaption.checked));
 
-simPersons?.addEventListener('input', runSimulation);
-simPosesGrid?.addEventListener('change', runSimulation);
+simPersons.addEventListener('input', runSimulation);
+simPosesGrid.addEventListener('change', runSimulation);
 
 document.querySelectorAll('.sim-preset').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -662,6 +541,6 @@ channel.addEventListener('message', (ev) => {
 });
 
 // Start
-await populateCameras();
+await populateCameraSelect(cameraSelect, 'lia-camera-id');
 await loadCalibration();
 runSimulation();

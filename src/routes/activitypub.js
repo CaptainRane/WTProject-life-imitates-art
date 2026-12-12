@@ -14,7 +14,6 @@ import {
   appendPeerInbox,
 } from '../activitypub/store.js';
 import {
-  getEffectiveBaseUrl,
   buildMuseumActor,
   buildPeerActor,
   buildWebFinger,
@@ -26,7 +25,7 @@ import {
   deliverSignedActivity,
 } from '../activitypub/service.js';
 import { requireAdmin } from '../utils/admin.js';
-import { escapeHtml } from '../utils/helpers.js';
+import { escapeHtml, getBaseUrl } from '../utils/helpers.js';
 
 export const activityPubRouter = Router();
 
@@ -38,7 +37,7 @@ activityPubRouter.get('/.well-known/webfinger', (req, res) => {
   if (!resource) {
     return res.status(400).json({ error: 'Missing required "resource" query parameter.' });
   }
-  const baseUrl = getEffectiveBaseUrl(req);
+  const baseUrl = getBaseUrl(req);
   const jrd = buildWebFinger(resource, baseUrl);
   if (!jrd) {
     return res.status(404).json({ error: `Resource "${resource}" not found.` });
@@ -51,7 +50,7 @@ activityPubRouter.get('/.well-known/webfinger', (req, res) => {
 // Actor
 activityPubRouter.get('/ap/actor', async (req, res, next) => {
   try {
-    const actor = await buildMuseumActor(getEffectiveBaseUrl(req));
+    const actor = await buildMuseumActor(getBaseUrl(req));
     res.set('Content-Type', AP_CONTENT_TYPE);
     return res.json(actor);
   } catch (err) {
@@ -62,7 +61,7 @@ activityPubRouter.get('/ap/actor', async (req, res, next) => {
 // Outbox
 activityPubRouter.get('/ap/outbox', async (req, res, next) => {
   try {
-    const baseUrl = getEffectiveBaseUrl(req);
+    const baseUrl = getBaseUrl(req);
     const activities = await listOutbox(baseUrl);
     res.set('Content-Type', AP_CONTENT_TYPE);
     return res.json({
@@ -79,7 +78,7 @@ activityPubRouter.get('/ap/outbox', async (req, res, next) => {
 
 activityPubRouter.get('/ap/notes/:id', async (req, res, next) => {
   try {
-    const baseUrl = getEffectiveBaseUrl(req);
+    const baseUrl = getBaseUrl(req);
     const note = await findNote(`${baseUrl}/ap/notes/${req.params.id}`, baseUrl);
     if (!note) return res.status(404).json({ error: 'Note not found' });
     res.vary('Accept');
@@ -96,7 +95,7 @@ activityPubRouter.get('/ap/notes/:id', async (req, res, next) => {
 // Volgers
 activityPubRouter.get('/ap/followers', async (req, res, next) => {
   try {
-    const baseUrl = getEffectiveBaseUrl(req);
+    const baseUrl = getBaseUrl(req);
     const followers = await getFollowers();
     res.set('Content-Type', AP_CONTENT_TYPE);
     return res.json({
@@ -111,7 +110,7 @@ activityPubRouter.get('/ap/followers', async (req, res, next) => {
 });
 
 activityPubRouter.get('/ap/following', (req, res) => {
-  const baseUrl = getEffectiveBaseUrl(req);
+  const baseUrl = getBaseUrl(req);
   res.set('Content-Type', AP_CONTENT_TYPE);
   return res.json({
     '@context': 'https://www.w3.org/ns/activitystreams',
@@ -125,7 +124,7 @@ activityPubRouter.get('/ap/following', (req, res) => {
 // Inbox
 activityPubRouter.post('/ap/inbox', async (req, res, next) => {
   try {
-    const baseUrl = getEffectiveBaseUrl(req);
+    const baseUrl = getBaseUrl(req);
     const check = await verifyIncomingActivity(req, baseUrl);
     if (!check.valid) return res.status(401).json({ error: check.reason });
 
@@ -139,7 +138,7 @@ activityPubRouter.post('/ap/inbox', async (req, res, next) => {
 // Emoji-versie delen
 activityPubRouter.post('/api/ap/share-emoji', requireAdmin, async (req, res) => {
   try {
-    const baseUrl = getEffectiveBaseUrl(req);
+    const baseUrl = getBaseUrl(req);
     const result = await publishEmojiShareToFediverse(req.body || {}, baseUrl);
     return res.status(201).json({
       ok: true,
@@ -159,7 +158,7 @@ activityPubRouter.get('/ap/peers/:name', async (req, res, next) => {
   try {
     const name = req.params.name;
     if (name !== 'alice' && name !== 'bob') return res.status(404).json({ error: 'Unknown peer' });
-    const actor = await buildPeerActor(name, getEffectiveBaseUrl(req));
+    const actor = await buildPeerActor(name, getBaseUrl(req));
     res.set('Content-Type', AP_CONTENT_TYPE);
     return res.json(actor);
   } catch (err) {
@@ -202,7 +201,7 @@ activityPubRouter.post('/ap/peers/:name/inbox', async (req, res, next) => {
 // Test met 2 accounts
 activityPubRouter.post('/api/ap/demo/run-2-accounts', requireAdmin, async (req, res, next) => {
   try {
-    const baseUrl = getEffectiveBaseUrl(req);
+    const baseUrl = getBaseUrl(req);
     const museumInbox = `${baseUrl}/ap/inbox`;
     const museumActor = `${baseUrl}/ap/actor`;
     const targetNoteUrl = String(req.body?.inReplyTo || `${baseUrl}/blog/de-vrijheid-leidt-het-volk-delacroix`);
@@ -278,7 +277,7 @@ activityPubRouter.post('/api/ap/demo/run-2-accounts', requireAdmin, async (req, 
 // Dashboard
 activityPubRouter.get('/fediverse', async (req, res, next) => {
   try {
-    const baseUrl = getEffectiveBaseUrl(req);
+    const baseUrl = getBaseUrl(req);
     const host = new URL(baseUrl).host;
     const [keys, followers, outbox, inbox, deliveries, peers] = await Promise.all([
       getKeyStore(),

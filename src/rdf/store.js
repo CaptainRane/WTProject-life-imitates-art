@@ -6,6 +6,8 @@ import { QueryEngine } from '@comunica/query-sparql';
 import { Parser, Store, Writer, DataFactory } from 'n3';
 import { DATA_DIR, readState, userAgent } from '../utils/helpers.js';
 import { safeFetch } from '../utils/safe-fetch.js';
+import { rankByPose } from './match.js';
+import { normalizeText, tokenizeDescription } from './text.js';
 
 const WIKIDATA_ENDPOINT = 'https://query.wikidata.org/sparql';
 const DMG_ENDPOINT = 'https://stad.gent/sparql';
@@ -29,58 +31,6 @@ PREFIX post:    <http://lifeimitatesart.local/post/>
 `;
 
 const MAX_SEARCH_WORDS = 12;
-
-const EXPRESSIVE_POSES = new Set([
-  'HandsOnFace',
-  'BothArmsRaised',
-  'ArmsRaised',
-  'ArmsOutstretched',
-  'HandsTogether',
-  'Bending',
-  'Reclining',
-  'Kneeling',
-  'Sitting',
-  'BackTurned',
-]);
-
-const STOP_WORDS = new Set([
-  // Nederlands
-  'de', 'het', 'een', 'en', 'van', 'ik', 'te', 'dat', 'die', 'in', 'is', 'op',
-  'aan', 'met', 'als', 'voor', 'had', 'er', 'maar', 'om', 'hem', 'dan', 'zou',
-  'of', 'wat', 'mijn', 'men', 'dit', 'zo', 'door', 'over', 'ze', 'zich', 'bij',
-  'ook', 'tot', 'je', 'mij', 'uit', 'der', 'daar', 'haar', 'naar', 'heb', 'hoe',
-  'heeft', 'hebben', 'deze', 'u', 'want', 'nog', 'zal', 'me', 'zij', 'nu', 'ge',
-  'geen', 'omdat', 'iets', 'worden', 'toch', 'al', 'waren', 'meer', 'doen',
-  'toen', 'moet', 'ben', 'zonder', 'kan', 'hun', 'dus', 'alles', 'onder', 'ja',
-  'eens', 'hier', 'wie', 'werd', 'altijd', 'wordt', 'kunnen', 'ons', 'zelf',
-  'tegen', 'na', 'wil', 'niets', 'uw', 'iemand', 'andere', 'schilderij',
-  'waarop', 'waar', 'zie', 'ziet',
-  // Engels
-  'the', 'a', 'an', 'and', 'or', 'but', 'if', 'in', 'on', 'at', 'to', 'for',
-  'of', 'with', 'by', 'from', 'up', 'about', 'into', 'over', 'after', 'is',
-  'are', 'was', 'were', 'be', 'been', 'being', 'have', 'has', 'had', 'do',
-  'does', 'did', 'that', 'this', 'these', 'those', 'it', 'its', 'there', 'their',
-  'painting', 'picture', 'artwork', 'shows', 'showing', 'depicts', 'depicting',
-]);
-
-function normalizeText(str = '') {
-  return String(str)
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
-}
-
-function tokenizeDescription(text = '') {
-  return [
-    ...new Set(
-      normalizeText(text)
-        .replace(/[^a-z0-9\s-]/g, ' ')
-        .split(/\s+/)
-        .map((w) => w.trim())
-        .filter((w) => w.length >= 2 && !STOP_WORDS.has(w))
-    ),
-  ];
-}
 
 function escapeSparqlLiteral(str = '') {
   return String(str)
@@ -336,61 +286,27 @@ class ComunicaKnowledgeGraph {
   }
 
   // Schilderijen en woordenlijsten inladen
-  async _buildIndexesViaComunica() {
-    // Poses
-    const poseRes = await this.runSparql(`
-      SELECT ?pose ?label ?rule WHERE {
-        ?pose a lia:Pose ; rdfs:label ?label .
-        OPTIONAL { ?pose lia:detectionRule ?rule }
+  async _loadVocab(className) {
+    const { bindings } = await this.runSparql(`
+      SELECT ?term ?label ?rule WHERE {
+        ?term a lia:${className} ; rdfs:label ?label .
+        OPTIONAL { ?term lia:detectionRule ?rule }
       }
     `);
-    this.posesVocab = new Map();
-    for (const row of poseRes.bindings) {
-      const uri = row.pose.value;
-      const id = extractLocalName(uri);
-      if (!this.posesVocab.has(id)) {
-        this.posesVocab.set(id, {
-          uri,
-          id,
-          labelNl: '',
-          labelEn: '',
-          detectionRule: row.rule?.value || '',
-        });
-      }
-      const entry = this.posesVocab.get(id);
-      const lang = row.label['xml:lang'];
-      if (lang === 'nl') entry.labelNl = row.label.value;
-      else if (lang === 'en') entry.labelEn = row.label.value;
-      if (row.rule?.value) entry.detectionRule = row.rule.value;
+    const vocab = new Map();
+    for (const { term, label, rule } of bindings) {
+      const id = extractLocalName(term.value);
+      const entry = vocab.get(id) || { uri: term.value, id, labelNl: '', labelEn: '', detectionRule: rule?.value || '' };
+      if (label['xml:lang'] === 'nl') entry.labelNl = label.value;
+      if (label['xml:lang'] === 'en') entry.labelEn = label.value;
+      vocab.set(id, entry);
     }
+    return vocab;
+  }
 
-    // Groepsgroottes
-    const gsRes = await this.runSparql(`
-      SELECT ?gs ?label ?min ?max WHERE {
-        ?gs a lia:GroupSize ; rdfs:label ?label .
-        OPTIONAL { ?gs lia:minPersons ?min }
-        OPTIONAL { ?gs lia:maxPersons ?max }
-      }
-    `);
-    this.groupSizesVocab = new Map();
-    for (const row of gsRes.bindings) {
-      const uri = row.gs.value;
-      const id = extractLocalName(uri);
-      if (!this.groupSizesVocab.has(id)) {
-        this.groupSizesVocab.set(id, {
-          uri,
-          id,
-          labelNl: '',
-          labelEn: '',
-          minPersons: row.min ? Number(row.min.value) : null,
-          maxPersons: row.max ? Number(row.max.value) : null,
-        });
-      }
-      const entry = this.groupSizesVocab.get(id);
-      const lang = row.label['xml:lang'];
-      if (lang === 'nl') entry.labelNl = row.label.value;
-      else if (lang === 'en') entry.labelEn = row.label.value;
-    }
+  async _buildIndexesViaComunica() {
+    this.posesVocab = await this._loadVocab('Pose');
+    this.groupSizesVocab = await this._loadVocab('GroupSize');
 
     // Schilderijen
     const coreRes = await this.runSparql(`
@@ -502,33 +418,13 @@ class ComunicaKnowledgeGraph {
       const title = raw.titleNlOverride || raw.titles.nl || raw.titles.en || raw.id;
       const titleEn = raw.titles.en && raw.titles.en.length < 110 ? raw.titles.en : title;
 
-      const artists = [...raw.artists.values()].map((a) => ({
-        uri: a.uri,
-        id: a.id,
-        name: pickLabel(a, a.id),
-        nl: a.nl,
-        en: a.en,
-      }));
-      const collections = [...raw.collections.values()].map((c) => ({
-        uri: c.uri,
-        id: c.id,
-        name: pickLabel(c, c.id),
-        nl: c.nl,
-        en: c.en,
-      }));
-      const movements = [...raw.movements.values()].map((m) => ({
-        uri: m.uri,
-        id: m.id,
-        name: pickLabel(m, m.id),
-      }));
+      const named = (related) =>
+        [...related.values()].map(({ uri, id, nl, en }) => ({ uri, id, name: pickLabel({ nl, en }, id), nl, en }));
+      const artists = named(raw.artists);
+      const collections = named(raw.collections);
+      const movements = named(raw.movements);
       const depicts = [...raw.depicts.values()]
-        .map((d) => ({
-          uri: d.uri,
-          id: d.id,
-          label: pickLabel(d, d.id),
-          nl: d.nl,
-          en: d.en,
-        }))
+        .map(({ uri, id, nl, en }) => ({ uri, id, label: pickLabel({ nl, en }, id), nl, en }))
         .sort((a, b) => a.label.localeCompare(b.label, 'nl'));
 
       const poses = [...raw.poses]
@@ -718,121 +614,26 @@ class ComunicaKnowledgeGraph {
 
   // Pose vergelijken met schilderijen
   async matchPose({ poses = [], confidences = {}, personCount = 1, rotate = 0 } = {}) {
-    const count = Math.max(0, Number(personCount) || 0);
-    const targetGroupSize =
-      count <= 1 ? 'Single' : count === 2 ? 'Couple' : count <= 5 ? 'SmallGroup' : 'Crowd';
-
-    const res = await this.runSparql(`
-      SELECT ?painting ?pose ?gs ?minP ?maxP WHERE {
+    const { bindings } = await this.runSparql(`
+      SELECT ?painting ?pose ?gs WHERE {
         ?painting a lia:CuratedPainting ;
                   a schema:Painting ;
                   lia:hasPose ?pose ;
                   lia:groupSize ?gs .
-        OPTIONAL { ?gs lia:minPersons ?minP }
-        OPTIONAL { ?gs lia:maxPersons ?maxP }
       }
     `);
 
-    const grouped = new Map();
-    for (const row of res.bindings) {
-      const id = extractQid(row.painting.value);
-      if (!grouped.has(id)) {
-        grouped.set(id, {
-          id,
-          poses: new Set(),
-          groupSizeId: extractLocalName(row.gs.value),
-        });
-      }
-      grouped.get(id).poses.add(extractLocalName(row.pose.value));
-    }
-
-    const detectedList = poses.map((p) => String(p).trim()).filter(Boolean);
-    const detectedSet = new Set(detectedList);
-    const hasExpressive = detectedList.some((p) => EXPRESSIVE_POSES.has(p));
-
-    const poseWeight = hasExpressive ? 0.78 : 0.35;
-    const groupWeight = 1 - poseWeight;
-
-    const gsOrder = ['Single', 'Couple', 'SmallGroup', 'Crowd'];
-    const ranked = [];
-
-    for (const entry of grouped.values()) {
-      const painting = this.paintingsById.get(entry.id);
+    const candidates = new Map();
+    for (const row of bindings) {
+      const painting = this.paintingsById.get(extractQid(row.painting.value));
       if (!painting) continue;
-
-      // Aantal personen
-      const dist = Math.abs(gsOrder.indexOf(targetGroupSize) - gsOrder.indexOf(entry.groupSizeId));
-      const groupScore = dist === 0 ? 1 : dist === 1 ? 0.55 : dist === 2 ? 0.28 : 0.12;
-
-      // Poses
-      const paintingExpressive = [...entry.poses].filter((p) => EXPRESSIVE_POSES.has(p));
-      const effectivePaintingPoses =
-        hasExpressive && paintingExpressive.length > 0 ? new Set(paintingExpressive) : entry.poses;
-      const effectiveDetected = hasExpressive
-        ? new Set(detectedList.filter((p) => EXPRESSIVE_POSES.has(p)))
-        : detectedSet;
-
-      let poseScore = 0;
-      const matchedPoses = [];
-
-      if (effectiveDetected.size > 0) {
-        let weightedHits = 0;
-        for (const p of effectivePaintingPoses) {
-          if (effectiveDetected.has(p)) {
-            matchedPoses.push(p);
-            const c = confidences[p] !== undefined ? Math.min(1, Math.max(0.35, Number(confidences[p]))) : 1;
-            weightedHits += c;
-          }
-        }
-        const unionSize = new Set([...effectivePaintingPoses, ...effectiveDetected]).size;
-        const jaccard = weightedHits / Math.max(unionSize, 1);
-        const recall = weightedHits / Math.max(effectiveDetected.size, 1);
-        poseScore = recall * 0.6 + jaccard * 0.4;
-
-        if (poseScore === 0) {
-          if (effectiveDetected.has('BothArmsRaised') && effectivePaintingPoses.has('ArmsRaised')) {
-            poseScore = 0.22;
-          } else if (effectiveDetected.has('ArmsRaised') && effectivePaintingPoses.has('BothArmsRaised')) {
-            poseScore = 0.22;
-          }
-        }
-      } else {
-        poseScore = 0.35;
+      if (!candidates.has(painting.id)) {
+        candidates.set(painting.id, { painting, groupSize: extractLocalName(row.gs.value), poses: [] });
       }
-
-      const rawSim = groupScore * groupWeight + poseScore * poseWeight;
-      const similarity = Number(Math.min(1, Math.max(0.05, rawSim)).toFixed(2));
-
-      ranked.push({
-        painting,
-        similarity,
-        matchedGroupSize: entry.groupSizeId === targetGroupSize,
-        matchedPoses,
-      });
+      candidates.get(painting.id).poses.push(extractLocalName(row.pose.value));
     }
 
-    ranked.sort((a, b) => b.similarity - a.similarity || a.painting.title.localeCompare(b.painting.title, 'nl'));
-
-    // Afwisselen bij gelijke scores
-    const rot = Math.max(0, Number(rotate) || 0);
-    if (!hasExpressive && rot > 0 && ranked.length > 2) {
-      const topScore = ranked[0].similarity;
-      const tiedCount = ranked.filter((r) => topScore - r.similarity <= 0.16).length;
-      if (tiedCount > 1) {
-        const shift = rot % tiedCount;
-        const slice = ranked.splice(0, tiedCount);
-        const rotated = [...slice.slice(shift), ...slice.slice(0, shift)];
-        ranked.unshift(...rotated);
-      }
-    }
-
-    return {
-      detectedPoses: detectedList,
-      personCount: count,
-      targetGroupSize,
-      hasExpressive,
-      matches: ranked,
-    };
+    return rankByPose([...candidates.values()], { poses, confidences, personCount, rotate });
   }
 
   getPaintingById(id) {
@@ -840,27 +641,19 @@ class ComunicaKnowledgeGraph {
     const p = this.paintingsById.get(cleanId);
     if (!p) return null;
 
-    const subjectNode = DataFactory.namedNode(p.uri);
-    const wdQuads = this.wikidataStore.getQuads(subjectNode, null, null, null);
-    const poseQuads = this.poseStore.getQuads(subjectNode, null, null, null);
-
+    const subject = DataFactory.namedNode(p.uri);
+    const triplesFrom = (store, source) =>
+      store.getQuads(subject, null, null, null).map(({ predicate, object }) => ({
+        source,
+        subject: p.uri,
+        predicate: predicate.value,
+        object: object.value,
+        objectType: object.termType === 'NamedNode' ? 'uri' : 'literal',
+        lang: object.language || '',
+      }));
     const triples = [
-      ...poseQuads.map((q) => ({
-        source: 'pose-dataset.ttl',
-        subject: q.subject.value,
-        predicate: q.predicate.value,
-        object: q.object.value,
-        objectType: q.object.termType === 'NamedNode' ? 'uri' : 'literal',
-        lang: q.object.language || '',
-      })),
-      ...wdQuads.map((q) => ({
-        source: 'Wikidata',
-        subject: q.subject.value,
-        predicate: q.predicate.value,
-        object: q.object.value,
-        objectType: q.object.termType === 'NamedNode' ? 'uri' : 'literal',
-        lang: q.object.language || '',
-      })),
+      ...triplesFrom(this.poseStore, 'pose-dataset.ttl'),
+      ...triplesFrom(this.wikidataStore, 'Wikidata'),
     ];
 
     const jsonLd = {

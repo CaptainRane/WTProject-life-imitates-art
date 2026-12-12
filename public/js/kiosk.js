@@ -289,7 +289,7 @@ async function loop() {
 
 function cameraErrorText(err) {
   if (!navigator.mediaDevices) return 'De webcam werkt enkel via https of op localhost.';
-  if (err.name === 'NotAllowedError') return 'Geef deze pagina toestemming om je webcam te gebruiken.';
+  if (err.name === 'NotAllowedError') return 'Geef toestemming voor je webcam in de adresbalk en klik daarna hier.';
   if (err.name === 'NotFoundError') return 'Geen webcam gevonden. Sluit er een aan.';
   if (err.name === 'NotReadableError') return 'De webcam is in gebruik door een ander programma.';
   return 'De webcam kon niet starten.';
@@ -330,8 +330,12 @@ async function startCamera() {
     camStatus.textContent = 'Live webcam actief';
   } catch (err) {
     console.warn('Webcam of poseherkenning niet gestart:', err);
-    camStatus.textContent = 'Nieuwe poging over 5 seconden…';
     if (!stream?.active) showCameraMessage(cameraErrorText(err));
+    if (err.name === 'NotAllowedError') {
+      camStatus.textContent = 'Geen toestemming voor de webcam';
+      return;
+    }
+    camStatus.textContent = 'Nieuwe poging over 5 seconden…';
     retryCamera();
   }
 }
@@ -349,6 +353,8 @@ function revealToolbar() {
 }
 
 window.addEventListener('mousemove', revealToolbar);
+
+cameraMessage.addEventListener('click', startCamera);
 
 camSelect.addEventListener('change', () => {
   localStorage.setItem(CAMERA_KEY, camSelect.value);

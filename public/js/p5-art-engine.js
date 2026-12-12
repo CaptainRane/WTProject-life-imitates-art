@@ -33,6 +33,16 @@ function getEmojiSprite(emoji, cellSize) {
   return sprite;
 }
 
+// Deel van de afbeelding dat het canvas helemaal vult: [x, y, breedte, hoogte]
+function coverCrop(img, aspect) {
+  if (img.width / img.height > aspect) {
+    const width = img.height * aspect;
+    return [(img.width - width) / 2, 0, width, img.height];
+  }
+  const height = img.width / aspect;
+  return [0, (img.height - height) / 2, img.width, height];
+}
+
 // Sketch
 export function createPaintingArtSketch(containerEl, initialOpts = {}) {
   const state = {
@@ -73,22 +83,14 @@ export function createPaintingArtSketch(containerEl, initialOpts = {}) {
 
   function prepareImageBuffers(p, img) {
     const canvasAspect = state.width / state.height;
-    const imgAspect = img.width / img.height;
-    let sx = 0, sy = 0, sw = img.width, sh = img.height;
-    if (imgAspect > canvasAspect) {
-      sw = img.height * canvasAspect;
-      sx = (img.width - sw) / 2;
-    } else {
-      sh = img.width / canvasAspect;
-      sy = (img.height - sh) / 2;
-    }
+    const crop = coverCrop(img, canvasAspect);
 
     sampleW = 160;
     sampleH = Math.max(80, Math.round(sampleW / canvasAspect));
     if (sampleGfx) sampleGfx.remove();
     sampleGfx = p.createGraphics(sampleW, sampleH);
     sampleGfx.pixelDensity(1);
-    sampleGfx.image(img, 0, 0, sampleW, sampleH, sx, sy, sw, sh);
+    sampleGfx.image(img, 0, 0, sampleW, sampleH, ...crop);
     sampleGfx.loadPixels();
 
     distW = 240;
@@ -96,7 +98,7 @@ export function createPaintingArtSketch(containerEl, initialOpts = {}) {
     if (distortGfx) distortGfx.remove();
     distortGfx = p.createGraphics(distW, distH);
     distortGfx.pixelDensity(1);
-    distortGfx.image(img, 0, 0, distW, distH, sx, sy, sw, sh);
+    distortGfx.image(img, 0, 0, distW, distH, ...crop);
     distortGfx.loadPixels();
     srcDistPixels = new Uint8ClampedArray(distortGfx.pixels);
 
@@ -129,19 +131,9 @@ export function createPaintingArtSketch(containerEl, initialOpts = {}) {
   }
 
   function drawCoverImage(p, img, alpha = 255) {
-    const canvasAspect = p.width / p.height;
-    const imgAspect = img.width / img.height;
-    let sx = 0, sy = 0, sw = img.width, sh = img.height;
-    if (imgAspect > canvasAspect) {
-      sw = img.height * canvasAspect;
-      sx = (img.width - sw) / 2;
-    } else {
-      sh = img.width / canvasAspect;
-      sy = (img.height - sh) / 2;
-    }
     p.push();
     if (alpha < 255) p.tint(255, alpha);
-    p.image(img, 0, 0, p.width, p.height, sx, sy, sw, sh);
+    p.image(img, 0, 0, p.width, p.height, ...coverCrop(img, p.width / p.height));
     p.pop();
   }
 

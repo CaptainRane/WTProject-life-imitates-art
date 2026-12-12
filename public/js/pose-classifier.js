@@ -22,6 +22,12 @@ export const GROUP_LABELS_NL = {
   Crowd: 'menigte (6+)',
 };
 
+export function groupSizeFor(personCount) {
+  if (personCount <= 1) return 'Single';
+  if (personCount === 2) return 'Couple';
+  return personCount <= 5 ? 'SmallGroup' : 'Crowd';
+}
+
 export const EXPRESSIVE_POSES = new Set([
   'HandsOnFace',
   'BothArmsRaised',
@@ -270,14 +276,7 @@ function classifyPerson(pose, frame = { width: 640, height: 480 }) {
 export function analyzeScene(rawPoses = [], frame = { width: 640, height: 480 }) {
   const valid = rawPoses.filter((p) => isValidPerson(p));
   const personCount = valid.length;
-  const groupSize =
-    personCount <= 1
-      ? 'Single'
-      : personCount === 2
-        ? 'Couple'
-        : personCount <= 5
-          ? 'SmallGroup'
-          : 'Crowd';
+  const groupSize = groupSizeFor(personCount);
 
   const maxConfidences = {};
   const perPerson = valid.map((pose, index) => {

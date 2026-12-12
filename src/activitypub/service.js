@@ -22,7 +22,7 @@ import {
 } from './store.js';
 import { getAllPosts } from '../posts/store.js';
 import { safeFetch } from '../utils/safe-fetch.js';
-import { escapeHtml, getBaseUrl, userAgent, UPLOADS_DIR } from '../utils/helpers.js';
+import { escapeHtml, userAgent, UPLOADS_DIR } from '../utils/helpers.js';
 
 const EMOJI_UPLOAD_DIR = path.join(UPLOADS_DIR, 'emoji-shares');
 
@@ -33,7 +33,10 @@ const AP_CONTEXT = [
 
 const PUBLIC_COLLECTION = 'https://www.w3.org/ns/activitystreams#Public';
 
-export const getEffectiveBaseUrl = getBaseUrl;
+// Een verwijzing is een adres of een object met een id
+function idOf(ref) {
+  return (typeof ref === 'string' ? ref : ref?.id) || '';
+}
 
 function stripHtmlToText(html = '', maxLen = 500) {
   const $ = cheerio.load(`<div>${html}</div>`);
@@ -90,39 +93,26 @@ export async function buildPeerActor(peerName, baseUrl) {
 }
 
 export function buildWebFinger(resource, baseUrl) {
-  const host = new URL(baseUrl).host;
-  const clean = String(resource || '').trim().toLowerCase();
-
-  const known = {
-    [`acct:museum@${host.toLowerCase()}`]: {
-      subject: `acct:museum@${host}`,
-      profileUrl: `${baseUrl}/`,
-      actorUrl: `${baseUrl}/ap/actor`,
-    },
-    [`acct:alice@${host.toLowerCase()}`]: {
-      subject: `acct:alice@${host}`,
-      profileUrl: `${baseUrl}/fediverse`,
-      actorUrl: `${baseUrl}/ap/peers/alice`,
-    },
-    [`acct:bob@${host.toLowerCase()}`]: {
-      subject: `acct:bob@${host}`,
-      profileUrl: `${baseUrl}/fediverse`,
-      actorUrl: `${baseUrl}/ap/peers/bob`,
-    },
+  const { host } = new URL(baseUrl);
+  const accounts = {
+    museum: { actorUrl: `${baseUrl}/ap/actor`, profileUrl: `${baseUrl}/` },
+    alice: { actorUrl: `${baseUrl}/ap/peers/alice`, profileUrl: `${baseUrl}/fediverse` },
+    bob: { actorUrl: `${baseUrl}/ap/peers/bob`, profileUrl: `${baseUrl}/fediverse` },
   };
 
-  let match = known[clean];
-  if (!match && (clean === `${baseUrl.toLowerCase()}/ap/actor` || clean === `museum@${host.toLowerCase()}`)) {
-    match = known[`acct:museum@${host.toLowerCase()}`];
-  }
-  if (!match) return null;
+  const wanted = String(resource || '').trim().toLowerCase().replace(/^acct:/, '');
+  const name = Object.keys(accounts).find(
+    (n) => wanted === `${n}@${host}` || wanted === accounts[n].actorUrl.toLowerCase()
+  );
+  if (!name) return null;
 
+  const { actorUrl, profileUrl } = accounts[name];
   return {
-    subject: match.subject,
-    aliases: [match.actorUrl, match.profileUrl],
+    subject: `acct:${name}@${host}`,
+    aliases: [actorUrl, profileUrl],
     links: [
-      { rel: 'http://webfinger.net/rel/profile-page', type: 'text/html', href: match.profileUrl },
-      { rel: 'self', type: 'application/activity+json', href: match.actorUrl },
+      { rel: 'http://webfinger.net/rel/profile-page', type: 'text/html', href: profileUrl },
+      { rel: 'self', type: 'application/activity+json', href: actorUrl },
     ],
   };
 }
@@ -410,7 +400,7 @@ export async function processInboxActivity(activity, { baseUrl, actor = null, fe
     return { status: 400, body: { error: 'Ongeldige ActivityStreams JSON-LD activiteit.' } };
   }
 
-  const actorUri = typeof activity.actor === 'string' ? activity.actor : activity.actor?.id || '';
+  const actorUri = idOf(activity.actor);
   if (!actorUri) {
     return { status: 400, body: { error: 'Activiteit mist een geldige actor URI.' } };
   }
@@ -419,24 +409,17 @@ export async function processInboxActivity(activity, { baseUrl, actor = null, fe
   const museumActorId = `${baseUrl}/ap/actor`;
 
   if (type === 'Follow') {
-    const followed = typeof activity.object === 'string' ? activity.object : activity.object?.id;
+    const followed = idOf(activity.object);
     if (followed !== museumActorId) {
       return { status: 400, body: { error: 'Deze Follow is niet voor het museum bedoeld.' } };
     }
     const inboxUrl = actor?.inbox || '';
-    const preferredUsername = actor?.preferredUsername || '';
-    const host = (() => {
-      try {
-        return new URL(actorUri).host;
-      } catch {
-        return 'fediverse';
-      }
-    })();
+    const username = actor?.preferredUsername;
 
     const follower = await addFollower({
       actorUri,
       inbox: inboxUrl,
-      handle: preferredUsername ? `@${preferredUsername}@${host}` : actorUri,
+      handle: username ? `@${username}@${new URL(actorUri).host}` : actorUri,
       pseudonym: await anonymizeActor(actorUri),
     });
 
@@ -506,7 +489,7 @@ export async function processInboxActivity(activity, { baseUrl, actor = null, fe
   }
 
   if (type === 'Delete') {
-    const noteId = typeof activity.object === 'string' ? activity.object : activity.object?.id || '';
+    const noteId = idOf(activity.object);
     const removed = await removeInboxItem(noteId, await anonymizeActor(actorUri));
     return { status: 200, body: { status: removed ? 'deleted' : 'ignored' } };
   }
@@ -517,7 +500,7 @@ export async function processInboxActivity(activity, { baseUrl, actor = null, fe
       activityId: activity.id || `${type.toLowerCase()}-${Date.now()}`,
       pseudonym: await anonymizeActor(actorUri),
       content: type === 'Like' ? 'Vond een bericht leuk' : 'Deelde een bericht (boost)',
-      inReplyTo: typeof activity.object === 'string' ? activity.object : activity.object?.id || '',
+      inReplyTo: idOf(activity.object),
       publishedAt: new Date().toISOString(),
       signatureVerified: true,
     });

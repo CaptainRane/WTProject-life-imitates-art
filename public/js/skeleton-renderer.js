@@ -104,7 +104,6 @@ export function drawAnatomicalSkeleton(ctx, skel, opts = {}) {
   const H = opts.height || ctx.canvas.height;
   const srcAspect = opts.srcAspect || 4 / 3;
   const preserveAspect = opts.preserveAspect !== false;
-  const showFrame = opts.showFrame !== false;
   const showLabel = opts.showLabel !== false;
   const boneWidth = opts.boneWidth || Math.max(3, Math.round(W / 180));
   const glow = opts.glow ?? 14;
@@ -225,7 +224,7 @@ export function drawAnatomicalSkeleton(ctx, skel, opts = {}) {
   const bw = Math.min(W - bx - 6, maxX - minX + pad * 2);
   const bh = Math.min(H - by - 6, maxY - minY + pad * 2.1);
 
-  if (showFrame && bw > 24 && bh > 24) {
+  if (bw > 24 && bh > 24) {
     const bracketLen = Math.min(26, Math.max(12, Math.min(bw, bh) * 0.16));
     drawCornerBrackets(ctx, bx, by, bw, bh, color, bracketLen, Math.max(2.5, boneWidth * 0.65));
   }
