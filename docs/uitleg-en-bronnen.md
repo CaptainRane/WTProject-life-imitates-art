@@ -10,7 +10,7 @@ Dit document legt uit hoe Life Imitates Art werkt, waarom het zo gebouwd is en o
 4. De projector toont het beste schilderij in een kader. Vier versleepbare hoekpunten zorgen dat het beeld precies in het echte kader past.
 5. **p5.js** tekent het schilderij eerst als emoji-raster. Hoe beter de pose, hoe kleiner de cellen.
 
-De camerabeelden verlaten de browser nooit. Enkel de namen van de poses en het aantal personen gaan naar de server.
+De camerabeelden verlaten de browser nooit. Naar de server gaan enkel de namen van de poses, hoe zeker de herkenning is en het aantal personen. Bij delen op de Fediverse gaat ook de emoji-versie van het schilderij mee.
 
 ## Keuzes per onderwerp
 

@@ -194,9 +194,17 @@ Deze repository bevat een kant-en-klare [render.yaml](render.yaml) Blueprint:
 ## Privacy
 
 - Webcambeelden worden **uitsluitend lokaal in de browser** verwerkt door TensorFlow.js (MoveNet); er wordt nooit video naar de server verstuurd.
-- Op `/kiosk` is het camerabeeld zichtbaar op het scherm zelf, maar het wordt niet opgeslagen. Met de toets `P` of via `/kiosk?view=skeleton` toon je enkel het skelet. Enkel de namen van de poses en het aantal personen gaan naar de server.
+- Op `/kiosk` is het camerabeeld zichtbaar op het scherm zelf, maar het wordt niet opgeslagen. Met de toets `P` of via `/kiosk?view=skeleton` toon je enkel het skelet. Naar de server gaan enkel de namen van de poses, hoe zeker de herkenning is en het aantal personen. Bij delen op de Fediverse gaat ook de emoji-versie van het schilderij mee.
 - Bij delen op de Fediverse wordt uitsluitend de **p5.js emoji-PNG** verzonden en nooit het camerabeeld. Delen kan enkel als je bent ingelogd.
 - Inkomende ActivityPub-reacties worden getoond met een pseudoniem (`Anonieme bezoeker #...`). Dat nummer hangt af van een geheime sleutel, dus je kunt niet uitrekenen wie erachter zit. Wie het museum volgt, ziet enkel de beheerder. Privéberichten worden niet bewaard.
+
+---
+
+## Gebruik van AI
+
+Het grootste deel van de code is geschreven met hulp van AI, onder andere Claude Code. Dat geldt ook voor de tests, het opruimen van de code en delen van de documentatie.
+
+Zelf stuurde ik het project bij, bijvoorbeeld met een TV-gang die live het webcambeeld toont naast een passend schilderij. Ik zette de website ook zelf online met Plesk.
 
 ---
 

@@ -37,8 +37,8 @@ ORDER BY ?groep ?titel`,
   {
     id: 'arms-raised',
     mode: 'local',
-    title: 'Armen omhoog (Projection Mapping query)',
-    description: 'Exact de query die de projectie gebruikt wanneer iemand een arm omhoog steekt.',
+    title: 'Armen omhoog (pose-dataset)',
+    description: 'Toont de schilderijen met een arm omhoog. De projectie haalt alle schilderijen met een pose op en berekent daarna per schilderij een score.',
     query: `SELECT ?painting ?titel ?groep ?notitie ?afbeelding
 WHERE {
   ?painting a lia:CuratedPainting ;
