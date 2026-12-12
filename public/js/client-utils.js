@@ -1,9 +1,3 @@
-/**
- * Life Imitates Art — Shared Client-Side Utilities
- * Consolidates HTML escaping, webcam/MoveNet initialization, calibration loading,
- * and pose-match URL building used across Studio, Stage, Kiosk, Search, and SPARQL.
- */
-
 export const PERSON_COLORS = ['#e06d53', '#4ea8b8', '#e8b948', '#83c98d', '#c77dff', '#ff8fab'];
 
 export function escapeHtml(str = '') {
@@ -29,13 +23,13 @@ export async function populateCameraSelect(selectEl, storageKey) {
         )
         .join('');
   } catch {
-    // Ignore permission errors before first getUserMedia
+    // Ignore permissions :)
   }
 }
 
 export async function createMoveNetDetector() {
   if (!window.tf || !window.poseDetection) {
-    throw new Error('TensorFlow.js scripts zijn nog niet geladen. Controleer je internetverbinding.');
+    throw new Error('TensorFlow.js scripts zijn nog niet geladen. Controleer je internetverbinding!!');
   }
   await window.tf.ready();
   return window.poseDetection.createDetector(
@@ -71,9 +65,8 @@ const CALIBRATION_KEY = 'lia-calibration';
 const LOCAL_ONLY_KEY = 'lia-calibration-local-only';
 
 /**
- * The owner's calibration is stored on the server. Visitors may try calibrating too,
- * but theirs stays in their own browser.
- */
+ * Mijn kilabratie staat op de server, de rest op eigen browser
+ **/
 export async function fetchCalibration() {
   const cached = localStorage.getItem(CALIBRATION_KEY);
   if (cached && localStorage.getItem(LOCAL_ONLY_KEY)) return JSON.parse(cached);
@@ -88,7 +81,6 @@ export async function fetchCalibration() {
   }
 }
 
-/** Returns true when saved on the server, false when only saved in this browser. */
 export async function storeCalibration(calibration) {
   localStorage.setItem(CALIBRATION_KEY, JSON.stringify(calibration));
   try {
@@ -113,10 +105,7 @@ export async function resetCalibration() {
   return fetchCalibration();
 }
 
-/**
- * Load the paintings one by one in the background, so a match is on the wall
- * right away instead of after a download from Wikimedia.
- */
+
 export async function preloadPaintings(paintings, toUrl) {
   for (const p of paintings) {
     const url = p.image || p.thumb;
@@ -125,7 +114,6 @@ export async function preloadPaintings(paintings, toUrl) {
       const res = await fetch(toUrl(url));
       await res.blob();
     } catch {
-      // The sketch downloads it again when it needs the painting
     }
   }
 }
@@ -134,10 +122,6 @@ const SHARE_INTERVAL_MS = 60_000;
 let lastShareAt = 0;
 let sharingAllowed = true;
 
-/**
- * Share a good match on the Fediverse: at most once a minute and always the p5 canvas,
- * never the camera image. Returns true when it was shared.
- */
 export async function shareEmojiArt({ sketch, painting, poses, personCount, similarity }) {
   const now = Date.now();
   if (!sharingAllowed || !sketch || !painting || now - lastShareAt < SHARE_INTERVAL_MS) return false;
@@ -158,7 +142,7 @@ export async function shareEmojiArt({ sketch, painting, poses, personCount, simi
         imageDataUrl,
       }),
     });
-    if (res.status === 401) sharingAllowed = false; // visitor without login: do not keep trying
+    if (res.status === 401) sharingAllowed = false;
     return res.ok;
   } catch {
     return false;

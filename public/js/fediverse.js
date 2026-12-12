@@ -1,5 +1,5 @@
 /**
- * Life Imitates Art — Fediverse Dashboard Client (/fediverse)
+ * Life Imitates Art - Fediverse
  */
 
 const form = document.getElementById('ap-demo-form');
@@ -12,7 +12,7 @@ form?.addEventListener('submit', async (e) => {
   e.preventDefault();
   btnRun.disabled = true;
   resultBox.className = 'alert';
-  resultBox.textContent = '2-Accounts ActivityPub end-to-end test wordt uitgevoerd (RSA-2048 Follow → Accept → 2 Create Notes)…';
+  resultBox.textContent = '2-Accounts ActivityPub end-to-end test running…';
 
   try {
     const res = await fetch('/api/ap/demo/run-2-accounts', {

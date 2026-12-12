@@ -1,13 +1,3 @@
-/**
- * Life Imitates Art — Perceptual RGB -> Emoji Color Palette & O(1) Lookup Table
- *
- * Maps any sampled painting cell color (r, g, b) to the visually closest emoji
- * using redmean perceptual color distance, precomputed into a 16x16x16 LUT
- * (4,096 entries) so 60 FPS emoji-grid rendering costs O(1) per cell.
- *
- * Pure ES module (zero DOM dependencies) — verified with Node unit tests.
- */
-
 export const EMOJI_PALETTE = [
   // Blacks & very dark tones
   { emoji: '🖤', r: 22, g: 22, b: 26 },
@@ -106,9 +96,6 @@ export const EMOJI_PALETTE = [
   { emoji: '⬜', r: 248, g: 248, b: 246 },
 ];
 
-/**
- * Redmean perceptual RGB squared distance (far more accurate than plain Euclidean RGB).
- */
 export function perceptualColorDistSq(r1, g1, b1, r2, g2, b2) {
   const rMean = (r1 + r2) * 0.5;
   const dr = r1 - r2;
@@ -117,7 +104,6 @@ export function perceptualColorDistSq(r1, g1, b1, r2, g2, b2) {
   return (2 + rMean / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rMean) / 256) * db * db;
 }
 
-// Precompute 16x16x16 RGB Lookup Table (4,096 entries -> instant O(1) lookup)
 const LUT = new Array(4096);
 for (let ri = 0; ri < 16; ri++) {
   const r = ri * 17;
@@ -139,9 +125,6 @@ for (let ri = 0; ri < 16; ri++) {
   }
 }
 
-/**
- * O(1) lookup: returns the emoji whose color is perceptually closest to (r, g, b).
- */
 export function rgbToEmoji(r, g, b) {
   const ri = Math.min(15, Math.max(0, r >> 4));
   const gi = Math.min(15, Math.max(0, g >> 4));
@@ -149,10 +132,6 @@ export function rgbToEmoji(r, g, b) {
   return LUT[(ri << 8) | (gi << 4) | bi];
 }
 
-/**
- * Map pose similarity score (0..1) to emoji grid cell size in pixels.
- * Low score -> chunky mosaic (maxCell); high score -> fine crisp cells (minCell).
- */
 export function scoreToCellSize(similarity, minCell = 10, maxCell = 40) {
   const s = Math.min(1, Math.max(0, Number(similarity) || 0));
   // Smooth ease-out curve so cell size shrinks steadily as user gets closer to the pose
@@ -160,10 +139,6 @@ export function scoreToCellSize(similarity, minCell = 10, maxCell = 40) {
   return Math.round(maxCell - eased * (maxCell - minCell));
 }
 
-/**
- * Map pose similarity score (0..1) to original painting reveal alpha (0..1).
- * Below 0.80: pure emoji mosaic; 0.80 -> 0.98: smooth cross-fade into the sharp original!
- */
 export function scoreToSharpBlend(similarity) {
   const s = Math.min(1, Math.max(0, Number(similarity) || 0));
   if (s <= 0.8) return 0;

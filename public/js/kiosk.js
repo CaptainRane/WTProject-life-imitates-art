@@ -1,13 +1,3 @@
-/**
- * Life Imitates Art — Hallway TV (/kiosk)
- *
- * Left: the live webcam with the recognised pose. Right: the painting that fits that pose best.
- *  - Starts the webcam and MoveNet MultiPose (up to 6 people) without a click, and retries when it fails
- *  - Always shows its best attempt, also when no painting fits the pose perfectly
- *  - Rotates through the curated paintings while nobody is there
- *  - The camera image stays in this browser: only pose names and the number of people go to the server
- */
-
 import { analyzeScene, POSE_LABELS_NL, GROUP_LABELS_NL } from './pose-classifier.js';
 import { createPoseSmoother, drawAnatomicalSkeleton } from './skeleton-renderer.js';
 import { createPaintingArtSketch } from './p5-art-engine.js';
@@ -23,9 +13,9 @@ import {
 const CURATED = window.__KIOSK_CURATED__ || [];
 const CAMERA_KEY = 'lia-kiosk-camera-id';
 
-const STABLE_MS = 400; // a pose must be held this long before the painting changes
-const MAX_WAIT_MS = 1500; // pose keeps flickering between two labels: choose anyway
-const NEUTRAL_ROTATE_MS = 9000; // someone just stands there: show another painting
+const STABLE_MS = 400;
+const MAX_WAIT_MS = 1500; 
+const NEUTRAL_ROTATE_MS = 9000; 
 const EMPTY_AFTER_MS = 6500;
 const IDLE_ROTATE_MS = 11000;
 const SHARE_FROM = 0.85;
@@ -87,7 +77,7 @@ function setBar(fill, label, value) {
   label.textContent = `${pct}%`;
 }
 
-/* ---------- Painting (right) ---------- */
+/*Schilderij rechterkkant*/
 
 function loadImage(url) {
   const img = new Image();
@@ -95,7 +85,7 @@ function loadImage(url) {
   return img.decode().then(() => url);
 }
 
-/** Show a painting. The old one stays until the new one is loaded, so the TV never goes black. */
+
 async function showPainting(painting, { similarity = null, text }) {
   const request = ++paintingRequest;
   if (painting.id !== shownPainting?.id) {
@@ -105,7 +95,7 @@ async function showPainting(painting, { similarity = null, text }) {
     } catch {
       url = painting.thumb;
     }
-    if (request !== paintingRequest) return; // a newer painting was chosen in the meantime
+    if (request !== paintingRequest) return;
     paintingImg.src = url;
     paintingImg.alt = `${painting.title} — ${painting.artist}`;
     paintingImg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: 'ease-out' });
@@ -142,7 +132,7 @@ async function findPainting(scene, rotate) {
     if (best.similarity >= SHARE_FROM) scheduleShare(best, poses, personCount);
   } catch (err) {
     console.warn('Schilderij zoeken mislukt:', err);
-    if (request === matchRequest) committedSig = ''; // try again with the next stable pose
+    if (request === matchRequest) committedSig = '';
   }
 }
 
@@ -156,7 +146,7 @@ function showNextIdlePainting(now) {
   hintEl.textContent = labels.length ? `Probeer: ${labels.join(', ').toLowerCase()}` : '';
 }
 
-/* ---------- Anonymous emoji version for the Fediverse (owner only, not visible on the TV) ---------- */
+/* Sharing eignelijk */
 
 function scheduleShare(match, poses, personCount) {
   if (!autoShare) return;
@@ -170,7 +160,7 @@ function scheduleShare(match, poses, personCount) {
     const sketch = createPaintingArtSketch(host, {
       width: 960,
       height: 720,
-      similarity: match.similarity, // a better match gives a finer emoji grid
+      similarity: match.similarity,
       paintingUrl: match.painting.image || match.painting.thumb,
       onReady: async () => {
         const { painting, similarity } = match;
@@ -185,7 +175,7 @@ function scheduleShare(match, poses, personCount) {
   }, 1500);
 }
 
-/* ---------- Webcam (left) ---------- */
+/* Webcam (links) */
 
 function drawSkeletons(perPerson, vw, vh) {
   skeletonCtx.clearRect(0, 0, skeletonCanvas.width, skeletonCanvas.height);
@@ -193,7 +183,7 @@ function drawSkeletons(perPerson, vw, vh) {
     const keypoints = {};
     for (const kp of person.pose.keypoints || []) {
       if ((kp.score ?? 0) < 0.24) continue;
-      keypoints[kp.name] = { x: 1 - kp.x / vw, y: kp.y / vh }; // mirrored, like the video
+      keypoints[kp.name] = { x: 1 - kp.x / vw, y: kp.y / vh };
     }
     drawAnatomicalSkeleton(
       skeletonCtx,
@@ -207,7 +197,7 @@ function drawSkeletons(perPerson, vw, vh) {
       {
         width: skeletonCanvas.width,
         height: skeletonCanvas.height,
-        preserveAspect: false, // the canvas has the same proportions as the camera
+        preserveAspect: false,
         boneWidth: 5,
         glow: 10,
       }
@@ -232,7 +222,6 @@ function showLivePose(scene) {
     : poses.slice(1).map((p) => `ook: ${POSE_LABELS_NL[p] || p}`).join(' · ');
 }
 
-/** Choose a new painting once the pose is stable, or when it keeps flickering for too long. */
 function followPose(scene, now) {
   const neutral = scene.poses.every(isNeutralPose);
   if (neutral && now - lastNeutralRotateAt > NEUTRAL_ROTATE_MS) {
@@ -267,7 +256,7 @@ async function readCamera(now) {
   const vw = video.videoWidth || 640;
   const vh = video.videoHeight || 480;
   if (skeletonCanvas.width !== vw * 2 || skeletonCanvas.height !== vh * 2) {
-    skeletonCanvas.width = vw * 2; // double resolution: sharp lines and text on a big TV
+    skeletonCanvas.width = vw * 2;
     skeletonCanvas.height = vh * 2;
     cameraBox.style.setProperty('--camera-ratio', vw / vh);
   }
@@ -291,7 +280,7 @@ async function loop() {
   }
 
   if (now - lastPersonSeenAt > EMPTY_AFTER_MS && now - lastIdleSwitch > IDLE_ROTATE_MS) {
-    matchRequest++; // a slow answer about the previous visitor no longer counts
+    matchRequest++; 
     committedSig = '';
     showNextIdlePainting(now);
   }
@@ -327,7 +316,6 @@ async function startCamera() {
     showCameraMessage('');
     await populateCameraSelect(camSelect, CAMERA_KEY);
 
-    // Reconnect when a USB camera in the hallway is unplugged
     stream.getVideoTracks()[0]?.addEventListener('ended', () => {
       camStatus.textContent = 'Webcam onderbroken';
       showCameraMessage('Webcam onderbroken. Ik probeer opnieuw te verbinden…');
@@ -343,13 +331,10 @@ async function startCamera() {
   } catch (err) {
     console.warn('Webcam of poseherkenning niet gestart:', err);
     camStatus.textContent = 'Nieuwe poging over 5 seconden…';
-    // The camera works but MoveNet does not: keep showing the live image
     if (!stream?.active) showCameraMessage(cameraErrorText(err));
     retryCamera();
   }
 }
-
-/* ---------- Controls ---------- */
 
 function updateView() {
   cameraBox.classList.toggle('skeleton-only', !showCamera);
@@ -392,7 +377,6 @@ window.addEventListener('keydown', (e) => {
   else if (key === 'p') viewBtn.click();
 });
 
-/** Fetch the paintings one by one in the background, so a match is on the TV right away. */
 async function preload() {
   for (const p of CURATED) {
     await loadImage(p.image || p.thumb).catch(() => {});
@@ -401,6 +385,6 @@ async function preload() {
 
 updateView();
 revealToolbar();
-loop(); // also without a webcam the TV shows paintings
+loop();
 startCamera();
 preload();
