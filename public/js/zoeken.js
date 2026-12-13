@@ -5,6 +5,7 @@ import { maakIndex, zoek, kleurAandelen, houdingenVan, personenTags, MIN_KLEUR }
 import { KLEURNAMEN, VOORBEELD, naarLab, vanHex } from './kleuren.js';
 import { HOUDINGEN, naarPixels } from './pose.js';
 import { KLEUREN, tekenSkelet, tekenLabel, maakKlaar } from './teken.js';
+import { schilderijJsonLd, queryZelfdeMaker, queryFeiten, vraagWikidata, klein, qidUit, queryServiceLink } from './linked-data.js';
 
 const $ = (id) => document.getElementById(id);
 const VOORBEELDEN = ['paard', 'wijzend', 'hond', 'zee', 'blauw', 'zittend', 'boek', '3 personen', 'Rembrandt', 'nacht'];
@@ -164,10 +165,105 @@ function open(s) {
     return li;
   }));
 
+  toonLinkedData(s);
+
   if (!$('detail').open) $('detail').showModal();
   $('detail').scrollTop = 0;
   bewaarInAdres();
 }
+
+// --- Live uit Wikidata (SPARQL) en JSON-LD --------------------------------------------------------
+
+const EIGENSCHAPPEN = { P571: 'gemaakt', P186: 'materiaal', P1071: 'gemaakt in', P195: 'collectie', P276: 'locatie', P135: 'stroming', P180: 'beeldt af' };
+let sparqlStop = null;
+
+// Antwoorden onthouden zolang het tabblad open is: zo vraagt een schilderij dat je opnieuw opent niets opnieuw.
+async function vraagMetGeheugen(query, signal) {
+  const sleutel = `sparql:${query}`;
+  const bewaard = sessionStorage.getItem(sleutel);
+  if (bewaard) return { rijen: JSON.parse(bewaard), ms: null };
+  const t0 = performance.now();
+  const rijen = await vraagWikidata(query, { signal });
+  try {
+    sessionStorage.setItem(sleutel, JSON.stringify(rijen));
+  } catch { /* geheugen vol: dan maar niet onthouden */ }
+  return { rijen, ms: Math.round(performance.now() - t0) };
+}
+
+const melding = (tekst, klasse = 'klein') => Object.assign(document.createElement('p'), { className: klasse, textContent: tekst });
+const herkomst = (aantal, ms) => melding(`${aantal} ${aantal === 1 ? 'resultaat' : 'resultaten'} · ${ms === null ? 'uit het geheugen van dit tabblad' : `${ms} ms bij Wikidata`}`);
+
+function toonLinkedData(s) {
+  sparqlStop?.abort(); // een vorig schilderij is nog bezig: die antwoorden hebben we niet meer nodig
+  sparqlStop = new AbortController();
+  const { signal } = sparqlStop;
+
+  $('d-jsonld').textContent = JSON.stringify(schilderijJsonLd(s, location.origin), null, 2);
+  $('d-jsonld-link').href = `schilderij/${s.id}.jsonld`;
+
+  const qFeiten = queryFeiten(s.id);
+  const qMaker = queryZelfdeMaker(s.id);
+  $('d-queries').replaceChildren(...[['Wat Wikidata weet over dit schilderij', qFeiten], ['Meer van dezelfde schilder', qMaker]].map(([naam, q]) => {
+    const div = document.createElement('div');
+    div.innerHTML = '<p class="klein"><b></b> · <a target="_blank" rel="noopener">open in de Wikidata Query Service</a></p><pre></pre>';
+    div.querySelector('b').textContent = naam;
+    div.querySelector('a').href = queryServiceLink(q);
+    div.querySelector('pre').textContent = q;
+    return div;
+  }));
+
+  $('d-feiten').replaceChildren(melding('Wikidata zoeken…'));
+  $('d-maker-werk').replaceChildren(melding('Wikidata zoeken…'));
+  const fout = (doel) => (err) => !signal.aborted && $(doel).replaceChildren(melding(`Wikidata gaf geen antwoord: ${err.message}`));
+
+  vraagMetGeheugen(qFeiten, signal).then(({ rijen, ms }) => {
+    if (signal.aborted) return;
+    const volgorde = Object.keys(EIGENSCHAPPEN);
+    const dl = document.createElement('dl');
+    dl.className = 'feiten';
+    for (const r of rijen.sort((a, b) => volgorde.indexOf(qidUit2(a.eigenschap)) - volgorde.indexOf(qidUit2(b.eigenschap)))) {
+      const p = qidUit2(r.eigenschap);
+      const dt = document.createElement('dt');
+      dt.innerHTML = '<span></span> <code></code>';
+      dt.querySelector('span').textContent = EIGENSCHAPPEN[p] ?? r.eigenschapLabel;
+      dt.querySelector('code').textContent = `wdt:${p}`;
+      const dd = document.createElement('dd');
+      dd.textContent = r.waarden;
+      dl.append(dt, dd);
+    }
+    $('d-feiten').replaceChildren(dl, herkomst(rijen.length, ms));
+  }).catch(fout('d-feiten'));
+
+  vraagMetGeheugen(qMaker, signal).then(({ rijen, ms }) => {
+    if (signal.aborted) return;
+    if (!rijen.length) return $('d-maker-werk').replaceChildren(melding('Wikidata kent geen ander schilderij van deze maker met een afbeelding.'));
+    $('d-maker-werk').replaceChildren(...rijen.map((r) => {
+      const id = qidUit(r.werk);
+      const bij = schilderijen.find((x) => x.id === id); // staat het ook in onze 250?
+      const li = document.createElement('li');
+      li.innerHTML = '<a><img alt="" loading="lazy"><span></span></a>';
+      const a = li.querySelector('a');
+      li.querySelector('img').src = klein(r.beeld);
+      li.querySelector('span').textContent = [r.werkLabel, r.jaar].filter(Boolean).join(', ') + (bij ? ' · ook hier' : '');
+      if (bij) {
+        a.href = `?id=${id}`;
+        a.onclick = (e) => {
+          e.preventDefault();
+          open(bij);
+        };
+      } else {
+        a.href = `https://www.wikidata.org/wiki/${id}`;
+        a.target = '_blank';
+        a.rel = 'noopener';
+      }
+      return li;
+    }), herkomst(rijen.length, ms));
+  }).catch(fout('d-maker-werk'));
+}
+
+const qidUit2 = (uri) => uri.split('/').pop(); // P-nummers (eigenschappen)
+
+$('detail').addEventListener('close', () => sparqlStop?.abort());
 
 function tekenLagen() {
   const s = open_s, img = $('d-beeld');

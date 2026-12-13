@@ -105,3 +105,22 @@ test('foute pose geeft 400 met uitleg', async () => {
   assert.equal(res.status, 400);
   assert.match((await res.json()).fout, /schilderij/);
 });
+
+test('Linked Data: JSON-LD op de posepagina en als .jsonld', async () => {
+  const pose = await (await bewaar({ naam: 'Linked' })).json();
+  const html = await (await fetch(pose.url)).text();
+  const blok = html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s);
+  assert.ok(blok, 'JSON-LD in de kop');
+  const ld = JSON.parse(blok[1]);
+  assert.equal(ld['@type'], 'CreativeWork');
+  assert.equal(ld.isBasedOn['@id'], 'http://www.wikidata.org/entity/Q12418');
+
+  const los = await fetch(`${pose.url}.jsonld`);
+  assert.equal(los.headers.get('content-type'), 'application/ld+json; charset=utf-8');
+  assert.equal((await los.json())['@id'], pose.url);
+
+  const schilderij = await (await fetch(`${BASIS}/schilderij/Q12418.jsonld`)).json();
+  assert.equal(schilderij['@type'], 'VisualArtwork');
+  assert.equal((await fetch(`${BASIS}/schilderij/Q12418`)).status, 404);
+  assert.equal((await fetch(`${BASIS}/pose/bestaatniet.jsonld`)).status, 404);
+});

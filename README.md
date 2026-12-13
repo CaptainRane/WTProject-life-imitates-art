@@ -23,7 +23,7 @@ Je hebt [Node.js](https://nodejs.org) 20 of nieuwer nodig.
 ```bash
 npm install
 npm start          # http://localhost:3000
-npm test           # tests voor houdingen, zoeken, poses, webmentions, RSS en ActivityPub
+npm test           # tests voor houdingen, zoeken, poses, webmentions, RSS, ActivityPub en Linked Data
 ```
 
 Omgevingsvariabelen (in Plesk bij *Custom environment variables*, nooit in de code):
@@ -136,6 +136,28 @@ De site is zelf een account op de fediverse: **`@museum@<domein>`**. Je hebt dus
 - **Online testen**: dit kan alleen op een publiek https-adres, dus op Plesk. Zoek `@museum@<jouw domein>` in Mastodon, volg het, bewaar een pose en antwoord erop.
 - **Lokaal testen**: `test/fediverse.test.js` maakt een nagemaakte fediverse-gebruiker "alice" met een eigen sleutel. Alice volgt, krijgt de pose, geeft een like, antwoordt en ontvolgt, met echte handtekeningen in beide richtingen.
 
+### 9. Linked Data: SPARQL en JSON-LD
+
+Wikidata wordt op twee momenten gebruikt:
+
+- **Vooraf** (`scripts/haal-schilderijen.js`): SPARQL kiest de 250 schilderijen en haalt titel, maker, jaar, stroming en wat er is afgebeeld. Dat komt in `schilderijen.json`, zodat zoeken snel blijft en ook zonder internet werkt.
+- **Live** (`public/js/linked-data.js`): opent iemand een schilderij op de zoekpagina, dan doet de browser zelf twee SPARQL-query's bij `query.wikidata.org`:
+  - *Live uit Wikidata*: datum (`P571`), materiaal (`P186`), plaats van maken (`P1071`), collectie (`P195`), locatie (`P276`), stroming (`P135`) en wat het afbeeldt (`P180`), in het Nederlands waar dat kan.
+  - *Meer van dezelfde schilder*: andere schilderijen (`P31 Q3305213`) van dezelfde maker (`P170`) met een afbeelding (`P18`), de bekendste eerst (aantal Wikipedia-artikels). Staat dat schilderij ook in onze 250, dan staat er "ook hier" en opent het hier.
+
+  De query's staan zichtbaar onder *Toon de SPARQL-query's*, met een link naar de Wikidata Query Service. Antwoorden worden onthouden zolang het tabblad open is (`sessionStorage`), en een query voor een schilderij dat je al weer sloot, wordt afgebroken (`AbortController`). Alleen een geldig Wikidata-id (`Q` + cijfers) komt in een query.
+
+JSON-LD met de woordenschat van [schema.org](https://schema.org):
+
+| Waar | Wat |
+|---|---|
+| Zoekpagina, *Toon JSON-LD* | Het schilderij als `VisualArtwork`. Het `@id` is de Wikidata-entiteit, met `sameAs` naar Wikidata en Commons. Wat TensorFlow.js zag (personen, houdingen, voorwerpen, kleuren) staat er als `additionalProperty` met de gebruikte techniek |
+| `/schilderij/<Q-id>.jsonld` | Hetzelfde, om te downloaden |
+| Posepagina, in de `<head>` en onder *Toon JSON-LD* | De pose als `CreativeWork` dat gebaseerd is op (`isBasedOn`) het schilderij op Wikidata, met de score, de houdingen en tellers voor likes, boosts en reacties (`InteractionCounter`) |
+| `/pose/<id>.jsonld` | Hetzelfde, om te downloaden |
+
+Zo staan de drie vormen van "Linked Data" naast elkaar: microformats2 voor het IndieWeb (webmention), ActivityStreams-JSON-LD voor de fediverse, en schema.org-JSON-LD voor zoekmachines en andere Linked Data.
+
 ## Bestanden
 
 ```
@@ -150,6 +172,7 @@ public/
   js/teken.js     stokfiguren en labels op een canvas
   js/data.js      schilderijen.json inladen
   js/pose-pagina.js  de kopieerknop op een posepagina
+  js/linked-data.js  JSON-LD (schema.org) en live SPARQL naar Wikidata (browser en server)
   data/schilderijen.json   250 schilderijen met hun tags
   schilderijen/            de afbeeldingen (900 px en 420 px, webp)
 data/

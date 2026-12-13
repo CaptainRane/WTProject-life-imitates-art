@@ -11,7 +11,8 @@ import { FOTOS, lijst, wijzig } from './src/opslag.js';
 import { limiet } from './src/limiet.js';
 import { keurPoseGoed, Afgekeurd } from './src/poses.js';
 import { geldigeUrl, verstuur, controleer } from './src/webmention.js';
-import { posePagina, posesPagina, wegPagina, logboekPagina, fediversePagina } from './src/paginas.js';
+import { posePagina, posesPagina, wegPagina, logboekPagina, fediversePagina, houdingenVan } from './src/paginas.js';
+import { schilderijJsonLd, poseJsonLd } from './public/js/linked-data.js';
 import { rssFeed, AANTAL_IN_FEED } from './src/rss.js';
 import { laadSleutels } from './src/activitypub.js';
 import { maakFediverse } from './src/fediverse.js';
@@ -116,6 +117,24 @@ app.post('/api/poses', limiet({ aantal: 6, minuten: 10 }), express.json({ limit:
 app.get('/poses', async (req, res) => {
   const poses = (await lijst('poses.json')).filter((p) => !p.verwijderd).slice(-120).reverse();
   res.set('Link', '</webmention>; rel="webmention"').type('html').send(posesPagina({ poses, schilderijen, account: fediverse.account(req) }));
+});
+
+// Linked Data: een schilderij of een pose als JSON-LD (schema.org), om te downloaden of door te geven.
+const jsonLd = (res, data) => res.type('application/ld+json').set('Access-Control-Allow-Origin', '*').send(JSON.stringify(data, null, 2));
+
+app.get('/schilderij/:bestand', (req, res, next) => {
+  const s = schilderijen.get(req.params.bestand.replace(/\.jsonld$/, ''));
+  if (!s || !req.params.bestand.endsWith('.jsonld')) return next();
+  jsonLd(res, schilderijJsonLd(s, basis(req)));
+});
+
+app.get('/pose/:bestand', async (req, res, next) => {
+  if (!req.params.bestand.endsWith('.jsonld')) return next();
+  const id = req.params.bestand.slice(0, -'.jsonld'.length);
+  const pose = (await lijst('poses.json')).find((p) => p.id === id && !p.verwijderd);
+  if (!pose) return next();
+  const reacties = (await lijst('vermeldingen.json')).filter((v) => v.pose === pose.id);
+  jsonLd(res, poseJsonLd({ pose, schilderij: schilderijen.get(pose.schilderij), site: basis(req), houdingen: houdingenVan(pose), reacties }));
 });
 
 app.get('/pose/:id', async (req, res, next) => {

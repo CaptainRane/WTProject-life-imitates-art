@@ -3,6 +3,7 @@
 
 import { SKELET, MIN_SCORE, houdingNaam, naarPixels } from '../public/js/pose.js';
 import { KLEUREN } from '../public/js/teken.js';
+import { poseJsonLd, jsonLdScript } from '../public/js/linked-data.js';
 
 export const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const datum = (iso) => new Date(iso).toLocaleDateString('nl-BE', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -104,6 +105,7 @@ export function posePagina({ pose, schilderij: s, url, vermeldingen, beheer, mel
   const aantal = aantalPersonen(pose);
   const maker = [s.makers.join(', '), s.jaar].filter(Boolean).join(', ');
   const handmatig = pose.koppels.some((k) => k && s.figuren[k.figuur].handmatig);
+  const ld = poseJsonLd({ pose, schilderij: s, site: new URL(url).origin, houdingen, reacties: vermeldingen });
 
   const inhoud = `  <main class="pose-pagina">
     ${melding ? `<p class="melding" role="status">${esc(melding)}</p>` : ''}
@@ -138,6 +140,13 @@ export function posePagina({ pose, schilderij: s, url, vermeldingen, beheer, mel
         <div><input id="wm-bron" type="url" name="source" required placeholder="https://…"><button>Stuur webmention</button></div>
       </form>
     </section>
+
+    <details class="linked-data">
+      <summary>Toon JSON-LD <small>Linked Data, schema.org</small></summary>
+      <p class="klein">Deze pagina beschrijft zichzelf ook voor machines. De pose is een <code>CreativeWork</code> dat gebaseerd is op (<code>isBasedOn</code>) het schilderij <a href="https://www.wikidata.org/wiki/${esc(s.id)}" rel="noopener">${esc(s.id)} op Wikidata</a>.
+        <a href="/pose/${esc(pose.id)}.jsonld">Download als .jsonld</a></p>
+      <pre>${esc(JSON.stringify(ld, null, 2))}</pre>
+    </details>
     ${beheer ? `
     <details class="beheer">
       <summary>Beheer</summary>
@@ -156,7 +165,9 @@ export function posePagina({ pose, schilderij: s, url, vermeldingen, beheer, mel
     beschrijving: `${Math.round(pose.score * 100)}% gelijk aan ${s.titel}. Bewaard op Life Imitates Art.`,
     kop: `<link rel="webmention" href="/webmention">
   <meta property="og:title" content="${esc(titel)}">
-  <meta property="og:image" content="${esc(new URL(`/schilderijen/${s.id}.webp`, url).href)}">`,
+  <meta property="og:image" content="${esc(new URL(`/schilderijen/${s.id}.webp`, url).href)}">
+  <link rel="alternate" type="application/ld+json" href="/pose/${esc(pose.id)}.jsonld">
+  ${jsonLdScript(ld)}`,
     donker: true,
     inhoud,
   });
