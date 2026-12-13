@@ -5,6 +5,8 @@ import { laadSchilderijen, beeld, onderschrift } from './data.js';
 import { naarLijst, houdingNaam, houdingNamen, middenX, naarPixels } from './pose.js';
 import { Vergelijker } from './match.js';
 import { KLEUREN, tekenSkelet, tekenLabel, maakKlaar } from './teken.js';
+import { maakPixelDoek } from './pixel-doek.js';
+import { scherpePlekken } from './pixels.js';
 
 const tf = window.tf;
 const $ = (id) => document.getElementById(id);
@@ -17,6 +19,8 @@ let huidige = null; // het getoonde resultaat
 let laatste = null; // de personen van de laatste frame
 let vastgezet = null; // wat er te zien was toen je op Houd vast klikte
 const gemiddelde = new Map(); // afgevlakte score per schilderij, zodat het beeld niet flikkert
+// De pixelversie (p5.js). Laadt p5 niet, dan werkt de rest gewoon zonder.
+const pixelDoek = window.p5 ? maakPixelDoek($('match-beeld').parentElement) : null;
 
 // --- Opstarten ---------------------------------------------------------------------------------
 
@@ -252,7 +256,19 @@ function toonPersonen(personen) {
   }));
 }
 
+// Hoofd en handen van elke persoon, overgezet op de figuur die bij die persoon hoort.
+function plekkenVan(koppels, s, img) {
+  if (!laatste || !img.naturalWidth) return [];
+  const { personen, breedte, camera } = laatste;
+  return koppels.flatMap((k, i) => {
+    if (!k || !personen[i]) return [];
+    const jij = camera ? personen[i].map(([x, y, sc]) => [breedte - x, y, sc]) : personen[i]; // zoals je jezelf ziet
+    return scherpePlekken(jij, naarPixels(s.figuren[k.figuur].punten, img.naturalWidth, img.naturalHeight));
+  });
+}
+
 let getoond = null;
+let getekend = null; // het schilderij dat de pixelversie nu heeft
 function toonSchilderij({ schilderij: s, score, koppels, ook }) {
   const img = $('match-beeld');
   if (getoond !== s.id) {
@@ -273,7 +289,15 @@ function toonSchilderij({ schilderij: s, score, koppels, ook }) {
   $('match-uitleg').textContent = koppels.length > 1 ? 'gelijk, gemiddeld over de groep' : 'gelijk';
   $('match-noot').hidden = !koppels.some((k) => k && s.figuren[k.figuur].handmatig);
 
+  pixelDoek?.score(score);
+  if (!vast) pixelDoek?.plekken(plekkenVan(koppels, s, img));
+
   const teken = () => {
+    if (pixelDoek && getekend !== s.id) {
+      getekend = s.id;
+      pixelDoek.schilderij(img);
+      $('pixel-knoppen').hidden = false;
+    }
     const ctx = maakKlaar($('match-laag'), img.naturalWidth, img.naturalHeight);
     koppels.forEach((k, i) => {
       if (!k) return;
@@ -312,6 +336,16 @@ $('bestand').onchange = async (e) => {
     $('schilderij-kiezer').value = '';
     gebruikAfbeelding(URL.createObjectURL(bestand), 'foto');
   }
+};
+$('pixel-aan').onclick = (e) => {
+  const aan = !pixelDoek.aanGezet;
+  pixelDoek.aan(aan);
+  e.target.setAttribute('aria-pressed', aan);
+  e.target.textContent = aan ? 'Pixels aan' : 'Pixels uit';
+};
+$('pixel-png').onclick = () => {
+  const s = huidige?.schilderij;
+  if (s) pixelDoek.bewaar(`life-imitates-art-${s.titel.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`);
 };
 $('schilderij-kiezer').onchange = async (e) => e.target.value && (await wachtOpMoveNet()) && gebruikSchilderij(e.target.value);
 $('vast').onclick = (e) => {

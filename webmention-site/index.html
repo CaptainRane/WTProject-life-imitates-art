@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Webmention - Julian</title>
+  <meta name="description" content="Mijn webmention-pagina. Elke pose die op Life Imitates Art bewaard wordt, stuurt hier een webmention naartoe.">
+  <link rel="stylesheet" href="styles/styles.css">
+
+  <!-- IndieAuth: zo bewijs ik bij webmention.io dat deze site van mij is. Mijn GitHub-profiel linkt terug naar hier. -->
+  <link rel="me" href="https://github.com/CaptainRane">
+  <!-- Endpoint: webmentions voor deze pagina gaan nu naar webmention.io.
+       In de workshop was dat https://webmention.mrlodens.dev/webmention (zie onderaan). -->
+  <link rel="webmention" href="https://webmention.io/webmention.julianvandeynse.ikdoeict.be/webmention">
+  <script src="mentions.js" type="module"></script>
+</head>
+<body>
+  <div class="container">
+
+    <div class="h-card">
+      <img class="u-photo" src="image.png" alt="Julian">
+      <a class="p-name u-url" href="https://webmention.julianvandeynse.ikdoeict.be/">Julian</a>
+      <a class="klein" rel="me" href="https://github.com/CaptainRane">GitHub</a>
+    </div>
+
+    <h1>Hallo, ik ben Julian</h1>
+    <p>Dit is mijn gekke pagina. Ik maakte ze in de workshop over webmentions, en nu ontvangt ze ook de poses van mijn project
+      <a href="https://wtproject.julianvandeynse.ikdoeict.be/">Life Imitates Art</a>.</p>
+
+    <section aria-labelledby="titel-poses">
+      <h2 id="titel-poses">Poses van Life Imitates Art</h2>
+      <p>Op Life Imitates Art doe je met je camera een houding uit een beroemd schilderij na. Bewaar je die pose, dan krijgt ze een eigen pagina.
+        Die pagina linkt naar hier en stuurt automatisch een <b>webmention</b>. <a href="https://webmention.io">webmention.io</a> ontvangt en controleert ze,
+        en deze pagina haalt ze op met de API van webmention.io. Wordt een pose verwijderd, dan verdwijnt ze hier ook.</p>
+      <p id="status" class="klein" role="status">Laden…</p>
+      <ol id="poses" class="h-feed poses"></ol>
+      <noscript><p>Zonder JavaScript: bekijk ze in de <a href="https://webmention.io/api/mentions.jf2?target=https://webmention.julianvandeynse.ikdoeict.be/">API van webmention.io</a>.</p></noscript>
+
+      <h3>Zelf een webmention sturen</h3>
+      <form class="wm-form" method="post" action="https://webmention.io/webmention.julianvandeynse.ikdoeict.be/webmention">
+        <input type="hidden" name="target" value="https://webmention.julianvandeynse.ikdoeict.be/">
+        <input type="url" name="source" required placeholder="https://… (een pagina met een link naar hier)" aria-label="Adres van je pagina">
+        <button>Stuur webmention</button>
+      </form>
+    </section>
+
+    <section aria-labelledby="titel-workshop">
+      <h2 id="titel-workshop">Uit de workshop</h2>
+      <p>In de workshop stuurde ik webmentions naar <a href="https://workshop.mrlodens.dev/">Wassuup</a> (de muur) en naar de pagina van mijn buur.
+        Elke soort reactie heeft een eigen pagina, met de juiste microformats:</p>
+      <ul>
+        <li><a href="post.html">post.html</a>: een vermelding (<code>h-entry</code> met <code>e-content</code>)</li>
+        <li><a href="antwoord.html">antwoord.html</a> en <a href="antwoord-buur.html">antwoord-buur.html</a>: een antwoord (<code>u-in-reply-to</code>)</li>
+        <li><a href="like.html">like.html</a> en <a href="like-buur.html">like-buur.html</a>: een like (<code>u-like-of</code>)</li>
+        <li><a href="repost.html">repost.html</a>: een repost (<code>u-repost-of</code>)</li>
+        <li><a href="koekjes.html">koekjes.html</a> en <a href="nep.html">nep.html</a>: de koekjes en het valsspelen</li>
+      </ul>
+      <p class="klein">Die pagina's gebruiken nog het endpoint van de workshopserver (<code>webmention.mrlodens.dev</code>), zoals in de workshop.
+        Deze startpagina gebruikt nu webmention.io.</p>
+    </section>
+  </div>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Mijn repost</title>
+  <link rel="stylesheet" href="styles/styles.css">
+  <!-- Endpoint: hier mogen anderen webmentions naartoe sturen -->
+  <link rel="webmention" href="https://webmention.mrlodens.dev/webmention">
+</head>
+<body>
+  <div class="container">
+
+    <article class="h-entry">
+      <div class="p-author h-card">
+        <img class="u-photo" src="image.png" alt="Julian">
+        <a class="p-name u-url" href="https://webmention.julianvandeynse.ikdoeict.be/">Julian</a>
+      </div>
+      <p>Ik deel <a class="u-repost-of" href="https://workshop.mrlodens.dev/">de muur</a>!</p>
+    </article>
+
+    <!-- Hier verschijnen de webmentions die anderen naar deze pagina sturen -->
+    <div id="webmentions"></div>
+  </div>
+  <script src="https://webmention.mrlodens.dev/embed.js" defer></script>
+</body>
+</html>

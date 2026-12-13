@@ -3,17 +3,51 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import http from 'node:http';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const PORT = 3317;
 const BASIS = `http://localhost:${PORT}`;
-let server, map;
+let server, map, tweede, TWEEDE;
+
+// Een nagemaakte tweede site met een endpoint zoals webmention.io: het haalt de bron op
+// en kijkt of die naar de tweede site linkt, net zoals webmention.io dat doet.
+const ontvangen = [];
+function startTweedeSite() {
+  tweede = http.createServer((req, res) => {
+    if (req.method === 'GET' && req.url === '/') {
+      res.setHeader('content-type', 'text/html');
+      return res.end(`<!DOCTYPE html><link rel="webmention" href="/endpoint"><h1>Tweede site</h1>`);
+    }
+    if (req.method === 'POST' && req.url === '/endpoint') {
+      let body = '';
+      req.on('data', (d) => (body += d));
+      req.on('end', async () => {
+        const { source, target } = Object.fromEntries(new URLSearchParams(body));
+        const bron = await fetch(source);
+        ontvangen.push({ source, target, status: bron.status, linkt: (await bron.text()).includes(`href="${target}"`) });
+        res.statusCode = 202;
+        res.end('Accepted');
+      });
+      return;
+    }
+    res.statusCode = 404;
+    res.end();
+  });
+  return new Promise((r) => tweede.listen(0, () => {
+    TWEEDE = `http://localhost:${tweede.address().port}/`;
+    r();
+  }));
+}
 
 before(async () => {
   map = await mkdtemp(path.join(tmpdir(), 'lia-'));
-  server = spawn(process.execPath, ['server.js'], { env: { ...process.env, PORT, OPSLAG: map, BASE_URL: '', ADMIN_PASSWORD: 'test-wachtwoord' } });
+  await startTweedeSite();
+  server = spawn(process.execPath, ['server.js'], {
+    env: { ...process.env, PORT, OPSLAG: map, BASE_URL: '', ADMIN_PASSWORD: 'test-wachtwoord', WEBMENTION_SITE: TWEEDE },
+  });
   await new Promise((klaar, mis) => {
     server.stdout.on('data', (d) => String(d).includes('draait op') && klaar());
     server.on('exit', (code) => mis(new Error(`server stopte (${code})`)));
@@ -21,6 +55,7 @@ before(async () => {
 });
 after(async () => {
   server.kill();
+  tweede.close();
   await rm(map, { recursive: true, force: true });
 });
 
@@ -123,4 +158,15 @@ test('Linked Data: JSON-LD op de posepagina en als .jsonld', async () => {
   assert.equal(schilderij['@type'], 'VisualArtwork');
   assert.equal((await fetch(`${BASIS}/schilderij/Q12418`)).status, 404);
   assert.equal((await fetch(`${BASIS}/pose/bestaatniet.jsonld`)).status, 404);
+});
+
+test('elke nieuwe pose stuurt een webmention naar de tweede site, en nog een bij verwijderen', async () => {
+  const pose = await (await bewaar({ naam: 'Tweede' })).json();
+  const eerste = await wachtOp(() => ontvangen.find((o) => o.source === pose.url));
+  assert.deepEqual(eerste, { source: pose.url, target: TWEEDE, status: 200, linkt: true });
+  assert.match(await (await fetch(pose.url)).text(), /Ook gedeeld op <a[^>]*href="http:\/\/localhost:\d+\/"/);
+
+  await fetch(`${pose.url}/beheer`, { method: 'POST', redirect: 'manual', body: new URLSearchParams({ pose: 'weg', wachtwoord: 'test-wachtwoord' }) });
+  const weg = await wachtOp(() => ontvangen.find((o) => o.source === pose.url && o.status === 410));
+  assert.equal(weg.target, TWEEDE, 'de tweede site hoort dat de pose weg is (410)');
 });

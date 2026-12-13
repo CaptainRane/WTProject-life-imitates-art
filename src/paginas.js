@@ -120,6 +120,7 @@ export function posePagina({ pose, schilderij: s, url, vermeldingen, beheer, mel
         <p><span class="pose-score">${Math.round(pose.score * 100)}%</span> gelijk. TensorFlow.js zag ${aantal}: ${esc(houdingen.join(', '))}.
           Elke kleur is een persoon, met op het schilderij de figuur die het best bij die persoon past.${handmatig ? ' De figuur in stippellijn is met de hand aangeduid, want MoveNet vond op dit schilderij niemand.' : ''}</p>
         ${pose.link ? `<p>Als reactie op ${extern(pose.link, host(pose.link), 'u-in-reply-to')}.</p>` : ''}
+        ${pose.gedeeldOp ? `<p class="klein">Ook gedeeld op ${extern(pose.gedeeldOp.url, host(pose.gedeeldOp.url))}, via webmention.</p>` : ''}
         ${pose.fediverse?.gedeeld ? `<p class="klein">Gedeeld op de fediverse door <a href="/fediverse">${esc(account)}</a>${pose.fediverse.vermeld ? `, met een tag voor ${extern(pose.fediverse.vermeld.url, `@${pose.fediverse.vermeld.gebruiker}@${pose.fediverse.vermeld.domein}`)}` : ''}.</p>` : ''}
       </div>
       <p class="p-author h-card" hidden><span class="p-name">${esc(pose.naam || 'Een bezoeker')}</span></p>

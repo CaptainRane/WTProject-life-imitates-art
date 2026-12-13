@@ -23,7 +23,7 @@ Je hebt [Node.js](https://nodejs.org) 20 of nieuwer nodig.
 ```bash
 npm install
 npm start          # http://localhost:3000
-npm test           # tests voor houdingen, zoeken, poses, webmentions, RSS, ActivityPub en Linked Data
+npm test           # tests voor houdingen, pixels, zoeken, poses, webmentions, RSS, ActivityPub en Linked Data
 ```
 
 Omgevingsvariabelen (in Plesk bij *Custom environment variables*, nooit in de code):
@@ -32,6 +32,7 @@ Omgevingsvariabelen (in Plesk bij *Custom environment variables*, nooit in de co
 |---|---|
 | `BASE_URL` | Het publieke adres, bv. `https://jouwdomein.be`. Nodig online: zo weet de server zijn eigen adres voor webmentions en de links in de RSS-feed. |
 | `ADMIN_PASSWORD` | Wachtwoord om poses en webmentions te verwijderen (onder *Beheer* op een posepagina). Leeg = verwijderen staat uit. |
+| `WEBMENTION_SITE` | Optioneel. Een tweede site die bij elke nieuwe pose een webmention krijgt, bv. `https://webmention.julianvandeynse.ikdoeict.be/` (zie *6. Webmention*). Leeg = uit. |
 | `AP_SLEUTELS` | Optioneel. Het sleutelpaar van het fediverse-account. Standaard maakt de server het zelf in `opslag/ap-sleutels.json`. Alleen nodig op een host die de schijf wist. Geheim. |
 | `OPSLAG` | Map voor bewaarde poses, foto's en webmentions. Standaard `opslag/` (staat in `.gitignore`). |
 
@@ -91,6 +92,17 @@ k-means met tensors: elke pixel is een punt met drie getallen (rood, groen, blau
 
 Zoeken op een eigen kleur gebeurt in CIELAB, een kleurruimte waarin afstand ongeveer overeenkomt met wat je ziet. Voor alle schilderijen tegelijk: `aandeel × exp(-afstand / 20)`, opgeteld per schilderij.
 
+### 4b. Generatieve kunst: het doek komt tevoorschijn (p5.js)
+
+Op de Poseer-pagina tekent p5.js het gevonden schilderij als grote pixels (`public/js/pixel-doek.js`). Hoe beter je houding klopt, hoe kleiner de pixels: ongeveer 35 pixels per blok bij 60%, 14 bij 80%, 5 bij 90%, en vanaf ongeveer 95% vervaagt de pixellaag en staat het echte schilderij er. Kies je een ander schilderij, dan bouwt het zich opnieuw op uit grote blokken.
+
+- **Gemiddelde kleur per blok**: de kleur van een blok is het gemiddelde van alle pixels eronder. Dat gebeurt met een integraalbeeld (summed-area table): eenmaal per schilderij de sommen uitrekenen, daarna kost elk blok maar 4 stappen, hoe groot het ook is.
+- **Je lichaam doet mee**: je hoofd en je handen (MoveNet) worden op de figuur in het schilderij gelegd: je eigen kader wordt op het kader van de figuur geschaald. Daar worden de blokken 2 of 4 keer fijner. Beweeg je je hand, dan schuift de scherpe plek mee. Matcht het schilderij in spiegelbeeld, dan wordt dat ook gespiegeld.
+- **Vloeiend**: de blokgrootte schuift in de tijd naar het doel (niet per beeld), zodat het overal ongeveer een seconde duurt. Er wordt alleen opnieuw getekend als er iets verandert.
+- **Knoppen**: *Pixels aan/uit*, en *Download als PNG* (`saveCanvas`).
+- p5.js draait in *instance mode*, zodat het niet botst met TensorFlow.js. Het komt van jsDelivr met een vaste versie en een `integrity`-hash. Laadt p5 niet, dan werkt de rest van de pagina gewoon.
+- De rekenregels staan los van p5 in `public/js/pixels.js` en hebben eigen tests (`test/pixels.test.js`).
+
 ### 5. Poses bewaren
 
 Na **Houd vast** verschijnt een formulier. De browser stuurt de 17 punten per persoon (als fractie van het beeld), het gevonden schilderij en de score naar `POST /api/poses`. Het camerabeeld (een JPEG van 640 px) gaat alleen mee als je het vinkje aanzet. De server controleert alles (`src/poses.js`): getallen worden begrensd, tekst ingekort, een foto moet echt een kleine JPEG zijn. Per IP-adres kan dit 6 keer per 10 minuten, en 300 keer per dag voor de hele site.
@@ -103,6 +115,23 @@ Elke pose krijgt een pagina `/pose/<id>` met microformats2: `h-entry`, `p-name`,
 - **Versturen**: vul je bij het bewaren een link in, dan zoekt de server het endpoint van die pagina (eerst de `Link`-header, dan `<link>` of `<a rel="webmention">`) en stuurt hij `source` en `target`. Verwijder je een pose, dan gaat er nog een webmention naar dezelfde link, zodat die site ziet dat de pagina weg is.
 - **Zelf testen**: bewaar een pose, en bewaar dan een tweede pose met de link van de eerste. De server stuurt zichzelf een webmention en de reactie verschijnt onder de eerste pose. `/webmentions` toont wat er verstuurd en ontvangen is. Online kun je het ook testen met een blogpost of met [webmention.rocks](https://webmention.rocks).
 - **Veiligheid**: de server bezoekt online geen interne adressen (zoals 127.0.0.1 of 192.168.x.x) en volgt hoogstens 5 doorverwijzingen (`src/veilig-ophalen.js`). Alle tekst van andere sites wordt ge-escaped, en externe links krijgen `rel="nofollow ugc"`.
+
+#### Tweede site met webmention.io
+
+De map `webmention-site/` is de statische site op het subdomein `webmention.julianvandeynse.ikdoeict.be`. Ik maakte ze eerst in de workshop over webmentions: de pagina's `post.html`, `antwoord.html`, `like.html`, `repost.html`, `antwoord-buur.html`, `like-buur.html`, `koekjes.html` en `nep.html` staan er nog zoals toen, met het endpoint van de workshopserver. Alleen de startpagina `index.html` is aangepast voor Life Imitates Art. Ze heeft geen eigen server:
+
+- `<link rel="me">` naar GitHub: daarmee meld je je aan bij webmention.io (IndieAuth). Je GitHub-profiel linkt terug naar het subdomein.
+- `<link rel="webmention">` wijst naar webmention.io. Dat ontvangt en controleert de webmentions.
+- `mentions.js` haalt ze op via de API van webmention.io (`/api/mentions.jf2?target=…`) en toont ze. Alles van buiten wordt als tekst gezet, en alleen `http(s)`-links worden getoond.
+
+Staat `WEBMENTION_SITE` ingesteld, dan linkt elke nieuwe posepagina naar die site ("Ook gedeeld op …") en stuurt de server er meteen een webmention naartoe. Wordt de pose verwijderd, dan stuurt hij er nog een; de pagina geeft dan `410` en webmention.io haalt de vermelding weg. Het resultaat staat in het logboek op `/webmentions`.
+
+Opzetten:
+
+1. Upload in Plesk naar de hoofdmap van het subdomein `webmention.julianvandeynse.ikdoeict.be`: `index.html` (vervangt de oude), `mentions.js` (nieuw) en `styles/styles.css` (aangevuld). De andere bestanden zijn niet veranderd. Laat `.php-ini` en `.php-version` staan: die horen bij Plesk.
+2. Zet op GitHub bij *Settings → Profile → Website* `https://webmention.julianvandeynse.ikdoeict.be/`.
+3. Meld je op [webmention.io](https://webmention.io) aan met `https://webmention.julianvandeynse.ikdoeict.be/`.
+4. Zet bij de hoofdapp in Plesk `WEBMENTION_SITE` op `https://webmention.julianvandeynse.ikdoeict.be/` en herstart.
 
 ### 7. RSS
 
@@ -170,6 +199,8 @@ public/
   js/zoeken.js    de zoekpagina, kleur zoeken met tensors, detailvenster
   js/kleuren.js   kleurnamen, hex, CIELAB
   js/teken.js     stokfiguren en labels op een canvas
+  js/pixels.js    rekenregels voor de pixelversie: blokgrootte, integraalbeeld, scherpe plekken
+  js/pixel-doek.js  de p5.js-schets: het schilderij als pixels op de Poseer-pagina
   js/data.js      schilderijen.json inladen
   js/pose-pagina.js  de kopieerknop op een posepagina
   js/linked-data.js  JSON-LD (schema.org) en live SPARQL naar Wikidata (browser en server)
@@ -191,6 +222,7 @@ src/
   fediverse.js          de routes van @museum: webfinger, actor, inbox, outbox, notes
   veilig-ophalen.js     fetch die geen interne adressen bezoekt
   opslag.js, limiet.js  JSON-bestanden bewaren, aantal aanvragen per IP begrenzen
+webmention-site/        de site op het subdomein: de workshoppagina's + een startpagina met webmention.io en mentions.js
 test/                   node --test (ook een test die de echte server start)
 server.js               Express: de pagina's, /api/poses en /webmention
 ```

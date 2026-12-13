@@ -48,6 +48,10 @@ async function logboek(regel) {
   });
 }
 
+// Een tweede site die elke nieuwe pose via webmention ontvangt (webmention.io), zoals
+// https://webmention.julianvandeynse.ikdoeict.be/. Leeg = uit.
+const WEBMENTION_SITE = geldigeUrl(process.env.WEBMENTION_SITE || '');
+
 async function stuurWebmention(bron, doel) {
   const uit = await verstuur(bron, doel);
   await logboek({ richting: 'uit', bron, doel, ok: uit.ok, bericht: uit.bericht });
@@ -97,7 +101,7 @@ app.post('/api/poses', limiet({ aantal: 6, minuten: 10 }), express.json({ limit:
   const id = nieuwId();
   if (foto) await writeFile(path.join(FOTOS, `${id}.jpg`), foto);
   await wijzig('poses.json', (items) => {
-    items.push({ id, ...gegevens, foto: Boolean(foto), tijd: new Date().toISOString() });
+    items.push({ id, ...gegevens, foto: Boolean(foto), tijd: new Date().toISOString(), ...(WEBMENTION_SITE && { gedeeldOp: { url: WEBMENTION_SITE } }) });
   });
 
   const url = `${basis(req)}/pose/${id}`;
@@ -107,6 +111,13 @@ app.post('/api/poses', limiet({ aantal: 6, minuten: 10 }), express.json({ limit:
     await wijzig('poses.json', (items) => {
       items.find((p) => p.id === id).webmention = { ok: webmention.ok, bericht: webmention.bericht };
     });
+  }
+  if (WEBMENTION_SITE) {
+    // Op de achtergrond: webmention.io haalt onze pagina op, en die bestaat nu al.
+    stuurWebmention(url, WEBMENTION_SITE).then((uit) => wijzig('poses.json', (items) => {
+      const p = items.find((x) => x.id === id);
+      if (p && !p.verwijderd) p.gedeeldOp = { url: WEBMENTION_SITE, ok: uit.ok, bericht: uit.bericht };
+    })).catch(console.error);
   }
   const gedeeld = delen ? fediverse.deelPose(id, basis(req), tag) : false;
   res.status(201).location(url).json({ id, url, fediverse: gedeeld, webmention: webmention && { ok: webmention.ok, bericht: webmention.bericht } });
@@ -188,11 +199,13 @@ app.post('/pose/:id/beheer', limiet({ aantal: 10, minuten: 10 }), express.urlenc
   // zodat die site ziet dat de pagina weg is en de reactie ook kan wissen.
   await wijzig('poses.json', (items) => {
     const i = items.findIndex((p) => p.id === pose.id);
-    items[i] = { id: pose.id, verwijderd: true, tijd: pose.tijd, link: pose.link };
+    items[i] = { id: pose.id, verwijderd: true, tijd: pose.tijd, link: pose.link, gedeeldOp: pose.gedeeldOp };
   });
   fediverse.verwijderPose(pose, basis(req));
   if (pose.foto) await unlink(path.join(FOTOS, `${pose.id}.jpg`)).catch(() => {});
-  if (pose.link) stuurWebmention(`${basis(req)}/pose/${pose.id}`, pose.link).catch(console.error);
+  for (const doel of [pose.link, pose.gedeeldOp?.url].filter(Boolean)) {
+    stuurWebmention(`${basis(req)}/pose/${pose.id}`, doel).catch(console.error);
+  }
   res.redirect(303, '/poses');
 });
 

@@ -650,3 +650,19 @@ dialog::backdrop { background: rgba(20, 16, 10, 0.6); backdrop-filter: blur(3px)
   padding: 0.8rem; overflow: auto; max-height: 24rem; white-space: pre;
 }
 .linked-data { margin-top: 2rem; }
+
+/* --- Pixelversie van het schilderij (p5.js) --- */
+.doek canvas.pixel-doek {
+  width: calc(100% - 20px) !important; /* p5 zet zelf een vaste breedte in de style */
+  height: calc(100% - 20px) !important;
+  image-rendering: pixelated;
+  transition: opacity 0.8s ease;
+}
+.doek canvas.pixel-doek.weg { opacity: 0; }
+.doek canvas.pixel-doek[hidden] { display: none; }
+#match-laag { z-index: 1; }
+.pixel-knoppen { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.6rem 0; }
+.pixel-knoppen[hidden] { display: none; }
+.pixel-knoppen button { font-size: 0.85rem; padding: 0.35rem 0.9rem; }
+.pixel-knoppen small { flex-basis: 100%; color: var(--zacht); }
+.pixel-knoppen .techniek { font-family: var(--mono); font-size: 0.75rem; opacity: 0.8; }

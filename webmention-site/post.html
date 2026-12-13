@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Mijn post</title>
+  <link rel="stylesheet" href="styles/styles.css">
+  <!-- Endpoint: hier mogen anderen webmentions naartoe sturen -->
+  <link rel="webmention" href="https://webmention.mrlodens.dev/webmention">
+</head>
+<body>
+  <div class="container">
+
+    <article class="h-entry">
+      <div class="p-author h-card">
+        <img class="u-photo" src="image.png" alt="Julian">
+        <a class="p-name u-url" href="https://webmention.julianvandeynse.ikdoeict.be/">Julian</a>
+      </div>
+      <h1 class="p-name">tester</h1>
+      <div class="e-content">
+        <p><a href="https://workshop.mrlodens.dev/">Zo cool</a></p>
+      </div>
+      <time class="dt-published" datetime="2026-11-27T14:50:00+01:00">27 november 2026</time>
+    </article>
+
+    <!-- Hier verschijnen de webmentions die anderen naar deze pagina sturen -->
+    <div id="webmentions"></div>
+  </div>
+  <script src="https://webmention.mrlodens.dev/embed.js" defer></script>
+</body>
+</html>
