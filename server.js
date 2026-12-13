@@ -1,6 +1,6 @@
 // De webserver. De posepagina en de zoekpagina zijn gewone HTML, CSS en JavaScript in public/.
-// De server doet daarnaast drie dingen: poses bewaren, een pagina per pose tonen en webmentions
-// versturen en ontvangen.
+// De server doet daarnaast: poses bewaren, een pagina per pose tonen, webmentions versturen en ontvangen,
+// een RSS-feed maken en poses delen op de fediverse als het ActivityPub-account @museum@<domein>.
 
 import express from 'express';
 import { readFileSync } from 'node:fs';
@@ -11,15 +11,14 @@ import { FOTOS, lijst, wijzig } from './src/opslag.js';
 import { limiet } from './src/limiet.js';
 import { keurPoseGoed, Afgekeurd } from './src/poses.js';
 import { geldigeUrl, verstuur, controleer } from './src/webmention.js';
-import { posePagina, posesPagina, wegPagina, logboekPagina } from './src/paginas.js';
+import { posePagina, posesPagina, wegPagina, logboekPagina, fediversePagina } from './src/paginas.js';
 import { rssFeed, AANTAL_IN_FEED } from './src/rss.js';
-import { mastodonAan, mastodonProfiel, plaatsToot, verwijderToot, tootTekst } from './src/mastodon.js';
-import { houdingenVan } from './src/paginas.js';
+import { laadSleutels } from './src/activitypub.js';
+import { maakFediverse } from './src/fediverse.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const MAX_PER_DAG = 300; // poses per dag voor de hele site, zodat de schijf niet volloopt
 const MAX_VERMELDINGEN = 200; // webmentions per pose
-const MAX_TOOTS_PER_UUR = 20; // zodat het botaccount nooit de hele tijdlijn vult
 
 const schilderijen = new Map(
   JSON.parse(readFileSync('public/data/schilderijen.json', 'utf8')).schilderijen.map((s) => [s.id, s]),
@@ -54,49 +53,19 @@ async function stuurWebmention(bron, doel) {
   return uit;
 }
 
-// --- Mastodon: een post per nieuwe pose, een voor een op de achtergrond ---------------------------
+// --- Fediverse (ActivityPub) -----------------------------------------------------------------------
 
-let mastodonRij = Promise.resolve();
-const toots = [];
+const fediverse = maakFediverse({ schilderijen, basis, eigenHost });
+app.use(fediverse.router);
 
-function deelOpMastodon(id, url) {
-  const nu = Date.now();
-  while (toots.length && nu - toots[0] > 3_600_000) toots.shift();
-  if (toots.length >= MAX_TOOTS_PER_UUR) return false;
-  toots.push(nu);
-  mastodonRij = mastodonRij.then(async () => {
-    const pose = (await lijst('poses.json')).find((p) => p.id === id);
-    if (!pose || pose.verwijderd) return;
-    const s = schilderijen.get(pose.schilderij);
-    let uitkomst;
-    try {
-      uitkomst = await plaatsToot({
-        tekst: tootTekst({ pose, schilderij: s, url, houdingen: houdingenVan(pose) }),
-        beeld: {
-          bestand: path.join('public', 'schilderijen', `${s.id}.webp`),
-          beschrijving: `${s.titel}${s.makers.length ? `, ${s.makers.join(', ')}` : ''}${s.jaar ? `, ${s.jaar}` : ''}. Het schilderij waarmee de pose vergeleken werd.`,
-        },
-        sleutel: `pose-${id}`,
-      });
-    } catch (err) {
-      uitkomst = { fout: err.message };
-      console.warn(`Delen op Mastodon lukte niet: ${err.message}`);
-    }
-    await wijzig('poses.json', (items) => {
-      const p = items.find((x) => x.id === id);
-      if (p) p.mastodon = uitkomst;
-    });
-    // Werd de pose verwijderd terwijl we postten? Dan de post meteen weer weghalen.
-    const nuNog = (await lijst('poses.json')).find((p) => p.id === id);
-    if (uitkomst.id && (!nuNog || nuNog.verwijderd)) await verwijderToot(uitkomst.id).catch(() => {});
-  }).catch(console.error);
-  return true;
-}
+app.get('/api/fediverse', (req, res) => res.json({ account: fediverse.account(req), url: `${basis(req)}/fediverse` }));
 
-app.get('/api/mastodon', async (req, res) => {
-  if (!mastodonAan()) return res.json({ aan: false });
-  const profiel = await mastodonProfiel().catch(() => null);
-  res.json({ aan: true, profiel });
+app.get('/fediverse', async (req, res) => {
+  res.type('html').send(fediversePagina({
+    account: fediverse.account(req),
+    volgers: (await lijst('volgers.json')).length,
+    logboek: await lijst('fediverse-log.json'),
+  }));
 });
 
 // --- Beheer: alleen met ADMIN_PASSWORD (een omgevingsvariabele, nooit in de code) ----------------
@@ -123,7 +92,7 @@ app.post('/api/poses', limiet({ aantal: 6, minuten: 10 }), express.json({ limit:
     return res.status(503).json({ fout: 'Vandaag zijn er al genoeg poses bewaard. Probeer het morgen opnieuw.' });
   }
 
-  const { foto, ...gegevens } = pose;
+  const { foto, tag, fediverse: delen, ...gegevens } = pose;
   const id = nieuwId();
   if (foto) await writeFile(path.join(FOTOS, `${id}.jpg`), foto);
   await wijzig('poses.json', (items) => {
@@ -138,15 +107,15 @@ app.post('/api/poses', limiet({ aantal: 6, minuten: 10 }), express.json({ limit:
       items.find((p) => p.id === id).webmention = { ok: webmention.ok, bericht: webmention.bericht };
     });
   }
-  const mastodon = mastodonAan() && gegevens.mastodon ? deelOpMastodon(id, url) : false;
-  res.status(201).location(url).json({ id, url, mastodon, webmention: webmention && { ok: webmention.ok, bericht: webmention.bericht } });
+  const gedeeld = delen ? fediverse.deelPose(id, basis(req), tag) : false;
+  res.status(201).location(url).json({ id, url, fediverse: gedeeld, webmention: webmention && { ok: webmention.ok, bericht: webmention.bericht } });
 });
 
 // --- Pagina's -------------------------------------------------------------------------------------
 
 app.get('/poses', async (req, res) => {
   const poses = (await lijst('poses.json')).filter((p) => !p.verwijderd).slice(-120).reverse();
-  res.set('Link', '</webmention>; rel="webmention"').type('html').send(posesPagina({ poses, schilderijen }));
+  res.set('Link', '</webmention>; rel="webmention"').type('html').send(posesPagina({ poses, schilderijen, account: fediverse.account(req) }));
 });
 
 app.get('/pose/:id', async (req, res, next) => {
@@ -166,6 +135,7 @@ app.get('/pose/:id', async (req, res, next) => {
     vermeldingen,
     beheer: Boolean(process.env.ADMIN_PASSWORD),
     melding: meldingen[req.query.melding],
+    account: fediverse.account(req),
   }));
 });
 
@@ -201,7 +171,7 @@ app.post('/pose/:id/beheer', limiet({ aantal: 10, minuten: 10 }), express.urlenc
     const i = items.findIndex((p) => p.id === pose.id);
     items[i] = { id: pose.id, verwijderd: true, tijd: pose.tijd, link: pose.link };
   });
-  if (pose.mastodon?.id && mastodonAan()) await verwijderToot(pose.mastodon.id).catch((err) => console.warn(err.message));
+  fediverse.verwijderPose(pose, basis(req));
   if (pose.foto) await unlink(path.join(FOTOS, `${pose.id}.jpg`)).catch(() => {});
   if (pose.link) stuurWebmention(`${basis(req)}/pose/${pose.id}`, pose.link).catch(console.error);
   res.redirect(303, '/poses');
@@ -271,4 +241,5 @@ app.use((err, req, res, next) => {
   res.status(err.status || 500).json({ fout: err.status === 413 ? 'Dat is te groot.' : 'Er ging iets mis op de server.' });
 });
 
+await laadSleutels(); // het sleutelpaar van het fediverse-account, een keer gemaakt
 app.listen(PORT, () => console.log(`Life Imitates Art draait op http://localhost:${PORT}`));

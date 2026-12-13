@@ -5,6 +5,9 @@ import { geldigeUrl } from './webmention.js';
 
 export const MAX_FOTO = 700 * 1024; // bytes
 
+// Een fediverse-account: @naam@server (lokaal testen mag met een poort, zoals @alice@localhost:4000).
+export const HANDLE = /^@?([A-Za-z0-9_.-]{1,64})@([A-Za-z0-9.-]{1,200}(?::\d{1,5})?)$/;
+
 const rond = (v) => Math.round(v * 1000) / 1000;
 
 export class Afgekeurd extends Error {}
@@ -40,6 +43,12 @@ export function keurPoseGoed(invoer, schilderijen) {
     link = geldigeUrl(invoer.link) ?? fout('De link moet beginnen met http:// of https://.');
   }
 
+  let tag = null;
+  if (invoer.tag && invoer.fediverse !== false) {
+    tag = String(invoer.tag).trim();
+    if (!HANDLE.test(tag)) fout('Schrijf je fediverse-account als @naam@server.');
+  }
+
   let foto = null;
   if (invoer.foto) {
     const m = typeof invoer.foto === 'string' && invoer.foto.match(/^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/);
@@ -58,6 +67,7 @@ export function keurPoseGoed(invoer, schilderijen) {
     naam,
     link,
     foto,
-    mastodon: invoer.mastodon !== false, // standaard delen, tenzij de bezoeker het vinkje uitzet
+    fediverse: invoer.fediverse !== false, // standaard delen, tenzij de bezoeker het vinkje uitzet
+    tag,
   };
 }

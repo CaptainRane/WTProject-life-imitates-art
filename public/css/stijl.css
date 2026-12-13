@@ -548,7 +548,7 @@ dialog::backdrop { background: rgba(20, 16, 10, 0.6); backdrop-filter: blur(3px)
   border-radius: var(--radius);
   background: var(--papier-2);
 }
-.bewaar[hidden], .vink[hidden] { display: none; }
+.bewaar[hidden], .vink[hidden], .bewaar label[hidden] { display: none; }
 .bewaar h2 { margin: 0; font: 600 1.25rem/1.2 var(--serif); }
 .bewaar p { margin: 0; }
 .bewaar label { display: grid; gap: 0.3rem; font-weight: 500; }

@@ -3,40 +3,17 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import http from 'node:http';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const PORT = 3317;
 const BASIS = `http://localhost:${PORT}`;
-let server, map, nepMastodon;
-
-// Een nagemaakte Mastodon-server die bijhoudt wat de site vraagt.
-const mastodon = [];
-function startNepMastodon() {
-  nepMastodon = http.createServer((req, res) => {
-    let body = '';
-    req.on('data', (d) => (body += d));
-    req.on('end', () => {
-      mastodon.push({ methode: req.method, pad: req.url, auth: req.headers.authorization, sleutel: req.headers['idempotency-key'], body });
-      res.setHeader('Content-Type', 'application/json');
-      if (req.url === '/api/v1/accounts/verify_credentials') return res.end(JSON.stringify({ url: 'https://nep.example/@bot', acct: 'bot', username: 'bot' }));
-      if (req.url === '/api/v2/media') return res.end(JSON.stringify({ id: 'm1', url: 'https://nep.example/m1.webp' }));
-      if (req.url === '/api/v1/statuses' && req.method === 'POST') return res.end(JSON.stringify({ id: '777', url: 'https://nep.example/@bot/777' }));
-      if (req.url === '/api/v1/statuses/777' && req.method === 'DELETE') return res.end('{}');
-      res.statusCode = 404;
-      res.end('{"error":"niet gevonden"}');
-    });
-  });
-  return new Promise((r) => nepMastodon.listen(0, r));
-}
+let server, map;
 
 before(async () => {
   map = await mkdtemp(path.join(tmpdir(), 'lia-'));
-  await startNepMastodon();
-  server = spawn(process.execPath, ['server.js'], { env: { ...process.env, PORT, OPSLAG: map, BASE_URL: '', ADMIN_PASSWORD: 'test-wachtwoord',
-    MASTODON_URL: `http://localhost:${nepMastodon.address().port}`, MASTODON_TOKEN: 'nep-token' } });
+  server = spawn(process.execPath, ['server.js'], { env: { ...process.env, PORT, OPSLAG: map, BASE_URL: '', ADMIN_PASSWORD: 'test-wachtwoord' } });
   await new Promise((klaar, mis) => {
     server.stdout.on('data', (d) => String(d).includes('draait op') && klaar());
     server.on('exit', (code) => mis(new Error(`server stopte (${code})`)));
@@ -44,7 +21,6 @@ before(async () => {
 });
 after(async () => {
   server.kill();
-  nepMastodon.close();
   await rm(map, { recursive: true, force: true });
 });
 
@@ -115,40 +91,6 @@ test('RSS-feed met de nieuwste poses, veilig ge-escaped', async () => {
   // Auto-discovery op de pagina's.
   assert.match(await (await fetch(`${BASIS}/`)).text(), /rel="alternate" type="application\/rss\+xml"/);
   assert.match(await (await fetch(pose.url)).text(), /rel="alternate" type="application\/rss\+xml"/);
-});
-
-test('Mastodon: post zonder naam of foto, link op de pagina, weg bij verwijderen', async () => {
-  assert.deepEqual(await (await fetch(`${BASIS}/api/mastodon`)).json(), { aan: true, profiel: { url: 'https://nep.example/@bot', acct: 'bot', naam: 'bot' } });
-
-  const geheim = await (await bewaar({ naam: 'Mijn Geheime Naam', mastodon: false })).json();
-  const pose = await (await bewaar({ naam: 'Mijn Geheime Naam' })).json();
-  assert.equal(geheim.mastodon, false);
-  assert.equal(pose.mastodon, true);
-
-  const html = await wachtOp(async () => {
-    const t = await (await fetch(pose.url)).text();
-    return t.includes('u-syndication') && t;
-  });
-  assert.match(html, /href="https:\/\/nep.example\/@bot\/777"/);
-
-  const alle = mastodon.filter((r) => r.pad === '/api/v1/statuses' && r.methode === 'POST');
-  assert.ok(!alle.some((r) => r.body.includes(geheim.url)), 'zonder vinkje geen post');
-  const posts = alle.filter((r) => r.body.includes(pose.url));
-  assert.equal(posts.length, 1);
-  const post = JSON.parse(posts[0].body);
-  assert.equal(posts[0].auth, 'Bearer nep-token');
-  assert.equal(posts[0].sleutel, `pose-${pose.id}`);
-  assert.deepEqual(post.media_ids, ['m1']);
-  assert.equal(post.visibility, 'unlisted');
-  assert.ok(post.status.includes(pose.url));
-  assert.ok(post.status.includes('Mona Lisa'));
-  assert.ok(!alle.some((r) => r.body.includes('Geheime')), 'de naam gaat nooit mee');
-  const upload = mastodon.find((r) => r.pad === '/api/v2/media');
-  assert.match(upload.body, /image\/webp/);
-  assert.match(upload.body, /Mona Lisa/);
-
-  await fetch(`${pose.url}/beheer`, { method: 'POST', redirect: 'manual', body: new URLSearchParams({ pose: 'weg', wachtwoord: 'test-wachtwoord' }) });
-  assert.ok(mastodon.some((r) => r.methode === 'DELETE' && r.pad === '/api/v1/statuses/777'));
 });
 
 test('webmention-endpoint weigert foute aanvragen', async () => {

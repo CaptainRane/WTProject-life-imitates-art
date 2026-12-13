@@ -38,7 +38,6 @@ ${[s.titel, ...houdingen].map((c) => `      <category>${tekst(c)}</category>`).j
     </item>`;
   });
 
-  const laatst = poses[0]?.tijd ?? new Date(0).toISOString();
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:media="http://search.yahoo.com/mrss/">
   <channel>
@@ -47,8 +46,7 @@ ${[s.titel, ...houdingen].map((c) => `      <category>${tekst(c)}</category>`).j
     <atom:link href="${xml(`${basis}/rss.xml`)}" rel="self" type="application/rss+xml"/>
     <description>Bezoekers namen een houding aan voor hun webcam. TensorFlow.js zocht het schilderij waarin iemand net zo staat.</description>
     <language>nl-be</language>
-    <lastBuildDate>${datum(laatst)}</lastBuildDate>
-    <ttl>30</ttl>
+${poses.length ? `    <lastBuildDate>${datum(poses[0].tijd)}</lastBuildDate>\n` : ''}    <ttl>30</ttl>
     <generator>Life Imitates Art (Express)</generator>
 ${items.join('\n')}
   </channel>

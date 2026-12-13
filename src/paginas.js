@@ -77,17 +77,19 @@ function beelden(pose, s) {
 
 const SOORTEN = { like: 'vindt dit leuk', repost: 'deelde dit', reactie: 'reageerde', vermelding: 'vermeldde dit' };
 
+const via = (v) => (v.via === 'fediverse' ? ' via de fediverse' : ' via webmention');
+
 function vermeldingenHtml(vermeldingen) {
-  if (!vermeldingen.length) return '<p class="klein">Nog geen webmentions.</p>';
+  if (!vermeldingen.length) return '<p class="klein">Nog geen reacties.</p>';
   const kort = vermeldingen.filter((v) => v.soort === 'like' || v.soort === 'repost');
   const lang = vermeldingen.filter((v) => v.soort === 'reactie' || v.soort === 'vermelding');
   let html = '';
   if (kort.length) {
-    html += `<ul class="wm-kort">${kort.map((v) => `<li class="h-cite"><span class="wm-soort">${v.soort === 'like' ? '♥' : '↻'}</span> ${extern(v.url, v.auteur, 'p-author')} <span class="klein">${SOORTEN[v.soort]}</span></li>`).join('')}</ul>`;
+    html += `<ul class="wm-kort">${kort.map((v) => `<li class="h-cite"><span class="wm-soort">${v.soort === 'like' ? '♥' : '↻'}</span> ${extern(v.url, v.auteur, 'p-author')} <span class="klein">${SOORTEN[v.soort]}${via(v)}</span></li>`).join('')}</ul>`;
   }
   if (lang.length) {
     html += `<ol class="wm-lang">${lang.map((v) => `<li class="h-cite">
-        <p class="wm-kop"><b class="p-author">${esc(v.auteur)}</b> ${SOORTEN[v.soort]} · <time datetime="${esc(v.ontvangen)}">${datum(v.ontvangen)}</time></p>
+        <p class="wm-kop"><b class="p-author">${esc(v.auteur)}</b> ${SOORTEN[v.soort]}${via(v)} · <time datetime="${esc(v.ontvangen)}">${datum(v.ontvangen)}</time></p>
         <p class="wm-titel">${extern(v.url, v.titel || host(v.url), 'u-url p-name')}</p>
         ${v.inhoud ? `<p class="p-content">${esc(v.inhoud)}</p>` : ''}
       </li>`).join('')}</ol>`;
@@ -95,7 +97,7 @@ function vermeldingenHtml(vermeldingen) {
   return html;
 }
 
-export function posePagina({ pose, schilderij: s, url, vermeldingen, beheer, melding }) {
+export function posePagina({ pose, schilderij: s, url, vermeldingen, beheer, melding, account }) {
   const titel = poseTitel(pose, s);
   const { jij, doek } = beelden(pose, s);
   const houdingen = houdingenVan(pose);
@@ -116,18 +118,19 @@ export function posePagina({ pose, schilderij: s, url, vermeldingen, beheer, mel
         <p><span class="pose-score">${Math.round(pose.score * 100)}%</span> gelijk. TensorFlow.js zag ${aantal}: ${esc(houdingen.join(', '))}.
           Elke kleur is een persoon, met op het schilderij de figuur die het best bij die persoon past.${handmatig ? ' De figuur in stippellijn is met de hand aangeduid, want MoveNet vond op dit schilderij niemand.' : ''}</p>
         ${pose.link ? `<p>Als reactie op ${extern(pose.link, host(pose.link), 'u-in-reply-to')}.</p>` : ''}
+        ${pose.fediverse?.gedeeld ? `<p class="klein">Gedeeld op de fediverse door <a href="/fediverse">${esc(account)}</a>${pose.fediverse.vermeld ? `, met een tag voor ${extern(pose.fediverse.vermeld.url, `@${pose.fediverse.vermeld.gebruiker}@${pose.fediverse.vermeld.domein}`)}` : ''}.</p>` : ''}
       </div>
       <p class="p-author h-card" hidden><span class="p-name">${esc(pose.naam || 'Een bezoeker')}</span></p>
       <p class="acties">
         <a class="knop hoofd" href="/">Probeer het zelf</a>
         <a class="knop" href="/zoeken.html?id=${esc(s.id)}">Over het schilderij</a>
         <button type="button" data-kopieer="${esc(url)}">Kopieer link</button>
-        ${pose.mastodon?.url ? `<a class="knop u-syndication" href="${esc(pose.mastodon.url)}" rel="noopener">Op Mastodon</a>` : ''}
       </p>
     </article>
 
     <section class="webmentions" aria-labelledby="wm-titel">
-      <h2 id="wm-titel">Webmentions</h2>
+      <h2 id="wm-titel">Reacties</h2>
+      <p class="klein">Via webmention, of via de fediverse: antwoord op de post van ${esc(account)}, of geef hem een like of boost.</p>
       ${vermeldingenHtml(vermeldingen)}
       <form class="wm-form" method="post" action="/webmention">
         <input type="hidden" name="target" value="${esc(url)}">
@@ -167,7 +170,7 @@ export function wegPagina() {
   });
 }
 
-export function posesPagina({ poses, schilderijen }) {
+export function posesPagina({ poses, schilderijen, account }) {
   const kaarten = poses.map((pose) => {
     const s = schilderijen.get(pose.schilderij);
     const personen = pose.personen.map((punten, i) => ({ punten, kleur: KLEUREN[i % KLEUREN.length] }));
@@ -192,7 +195,7 @@ export function posesPagina({ poses, schilderijen }) {
     <section class="zoekkop">
       <h1>Bewaarde poses</h1>
       <p>Bezoekers namen een houding aan en klikten op <b>Houd vast</b>. Elke pose heeft een eigen pagina die webmentions kan ontvangen.</p>
-      <p><a class="knop rss" href="/rss.xml">Volg de nieuwe poses via RSS</a></p>
+      <p class="acties"><a class="knop rss" href="/rss.xml">Volg via RSS</a> <a class="knop" href="/fediverse">Volg ${esc(account)} op Mastodon</a></p>
     </section>
     ${poses.length ? `<ol class="pose-raster h-feed">\n${kaarten}\n    </ol>` : '<p class="leeg-lijst">Nog geen poses bewaard. Ga naar <a href="/">Poseer</a>, neem een houding aan en klik op <b>Houd vast</b>.</p>'}
   </main>`,
@@ -218,6 +221,35 @@ export function logboekPagina(logboek) {
     </section>
     ${logboek.length ? `<div class="tabel"><table>
       <thead><tr><th>Wat</th><th>Bron</th><th>Doel</th><th>Uitkomst</th><th>Wanneer</th></tr></thead>
+      <tbody>
+${rijen}
+      </tbody>
+    </table></div>` : '<p class="leeg-lijst">Nog niets verstuurd of ontvangen.</p>'}
+  </main>`,
+  });
+}
+
+export function fediversePagina({ account, volgers, logboek }) {
+  const rijen = logboek.map((r) => `        <tr>
+          <td>${r.richting === 'in' ? 'ontvangen' : 'verstuurd'}</td>
+          <td>${esc(r.soort ?? '')}</td>
+          <td class="${r.ok ? 'goed' : 'slecht'}">${esc(r.bericht)}</td>
+          <td><time datetime="${esc(r.tijd)}">${tijdstip(r.tijd)}</time></td>
+        </tr>`).join('\n');
+  return pagina({
+    titel: 'Fediverse',
+    beschrijving: `Volg de bewaarde poses op Mastodon via ${account}.`,
+    inhoud: `  <main class="zoeken">
+    <section class="zoekkop">
+      <h1>Volg ons op de fediverse</h1>
+      <p>Deze site is zelf een account op de fediverse: <b>${esc(account)}</b>. Zoek dat in Mastodon (of een andere fediverse-app) en klik op <i>Volgen</i>.
+        Elke pose die iemand bewaart en deelt, verschijnt dan in je tijdlijn. Antwoorden, likes en boosts komen onder de pose op deze site.</p>
+      <p>Het account spreekt zelf ActivityPub: WebFinger, een actor met een publieke sleutel, een inbox en een outbox, en ondertekende berichten (HTTP Signatures).
+        Er gaat nooit een camerabeeld of een zelf ingevulde naam mee. Wie volgt, blijft privé: deze pagina toont alleen hoeveel volgers er zijn.</p>
+      <p><b>${volgers}</b> ${volgers === 1 ? 'volger' : 'volgers'}.</p>
+    </section>
+    ${logboek.length ? `<div class="tabel"><table>
+      <thead><tr><th>Wat</th><th>Soort</th><th>Uitkomst</th><th>Wanneer</th></tr></thead>
       <tbody>
 ${rijen}
       </tbody>

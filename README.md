@@ -23,7 +23,7 @@ Je hebt [Node.js](https://nodejs.org) 20 of nieuwer nodig.
 ```bash
 npm install
 npm start          # http://localhost:3000
-npm test           # tests voor houdingen, zoeken, poses, webmentions, RSS en Mastodon
+npm test           # tests voor houdingen, zoeken, poses, webmentions, RSS en ActivityPub
 ```
 
 Omgevingsvariabelen (in Plesk bij *Custom environment variables*, nooit in de code):
@@ -32,9 +32,7 @@ Omgevingsvariabelen (in Plesk bij *Custom environment variables*, nooit in de co
 |---|---|
 | `BASE_URL` | Het publieke adres, bv. `https://jouwdomein.be`. Nodig online: zo weet de server zijn eigen adres voor webmentions en de links in de RSS-feed. |
 | `ADMIN_PASSWORD` | Wachtwoord om poses en webmentions te verwijderen (onder *Beheer* op een posepagina). Leeg = verwijderen staat uit. |
-| `MASTODON_URL` | De Mastodon-server van het botaccount, bv. `https://mastodon.social`. |
-| `MASTODON_TOKEN` | De toegangssleutel van het botaccount (zie *8. Mastodon*). Geheim: nooit in de code of in Git. |
-| `MASTODON_ZICHTBAARHEID` | `unlisted` (standaard: volgers zien het, de openbare tijdlijn niet), `public` of `private`. |
+| `AP_SLEUTELS` | Optioneel. Het sleutelpaar van het fediverse-account. Standaard maakt de server het zelf in `opslag/ap-sleutels.json`. Alleen nodig op een host die de schijf wist. Geheim. |
 | `OPSLAG` | Map voor bewaarde poses, foto's en webmentions. Standaard `opslag/` (staat in `.gitignore`). |
 
 De schilderijen en hun tags staan al in `public/data/schilderijen.json` en `public/schilderijen/`. Je hoeft de volgende stappen dus alleen te doen als je ze opnieuw wilt maken.
@@ -116,24 +114,27 @@ Elke pose krijgt een pagina `/pose/<id>` met microformats2: `h-entry`, `p-name`,
 - Tekst wordt ge-escaped. In titels worden `&` en `<` hexadecimale verwijzingen (`&#x26;`), zoals de W3C-validator aanraadt.
 - De [W3C Feed Validation Service](https://validator.w3.org/feed/) vond de feed geldig. Test het online met het adres van je site.
 
-### 8. Mastodon
+### 8. ActivityPub (Mastodon)
 
-Elke nieuwe pose kan ook verschijnen op een Mastodon-botaccount, via de API van Mastodon (`src/mastodon.js`).
+De site is zelf een account op de fediverse: **`@museum@<domein>`**. Je hebt dus geen Mastodon-account nodig. Zoek het account in Mastodon en klik op *Volgen* (`src/activitypub.js`, `src/fediverse.js`).
 
-- De post bevat het schilderij (met alt-tekst), de score, de houdingen en de link naar de posepagina. **Nooit het camerabeeld en nooit de naam die de bezoeker invulde.** Zo kan niemand iets kwetsends via het account laten posten.
-- De bezoeker kan het vinkje "Ook delen op Mastodon" uitzetten. Het vinkje staat er alleen als het botaccount ingesteld is.
-- Hoogstens 20 posts per uur. Posten gebeurt op de achtergrond, een voor een, met een `Idempotency-Key`, zodat een nieuwe poging geen dubbele post geeft.
-- Op de posepagina staat dan een knop *Op Mastodon* (`u-syndication`, de IndieWeb-manier om te zeggen "dit staat ook daar"). Verwijder je de pose, dan verdwijnt de post ook.
+| Adres | Wat |
+|---|---|
+| `/.well-known/webfinger?resource=acct:museum@<domein>` | WebFinger: zo vindt Mastodon het account |
+| `/ap/museum` | De actor (`Service`, zo toont Mastodon het als bot) met de publieke RSA-sleutel |
+| `/ap/museum/inbox` | Ontvangt `Follow`, `Undo`, `Like`, `Announce`, `Create` (antwoorden), `Update` en `Delete` |
+| `/ap/museum/outbox`, `/ap/museum/followers` | De gedeelde poses, en hoeveel volgers (zonder lijst: wie volgt, blijft privé) |
+| `/ap/notes/<id>` | Een gedeelde pose als `Note`. Een verwijderde pose geeft `410` en een `Tombstone` |
+| `/fediverse` | Uitleg, aantal volgers en een logboek van wat er verstuurd en ontvangen is |
 
-**Het botaccount instellen** (eenmalig, zelf doen):
-
-1. Kies een Mastodon-server die bots toelaat (staat in de regels van de server) en maak er een account aan.
-2. Vink bij *Profiel bewerken* aan dat dit een bot-account is.
-3. Ga naar *Voorkeuren → Ontwikkeling → Nieuwe applicatie*. Geef ze een naam (bv. Life Imitates Art) en vink alleen `write:statuses`, `write:media` en `read:accounts` aan.
-4. Open de applicatie en kopieer *Je toegangssleutel*.
-5. Zet in Plesk `MASTODON_URL` (de server) en `MASTODON_TOKEN` (de sleutel) en herstart de app. Lokaal kan het ook: `$env:MASTODON_URL="https://…"; $env:MASTODON_TOKEN="…"; npm start` in PowerShell.
-
-De test (`test/server.test.js`) gebruikt een nagemaakte Mastodon-server, dus er gaat niets naar een echt account.
+- **Ondertekend**: elk bericht naar buiten krijgt een HTTP Signature (`rsa-sha256` over `(request-target) host date digest content-type`) en een `Digest` van de inhoud. Elk bericht naar de inbox wordt gecontroleerd: de handtekening, de digest, de datum (hoogstens 12 uur oud) en of de actor wel degene is die ondertekende. Anders volgt `401`.
+- **Volgen**: op een `Follow` stuurt de site een ondertekende `Accept`.
+- **Delen**: na het bewaren gaat een `Create` met een `Note` naar alle volgers. De Note bevat het schilderij (met alt-tekst), de score, de houdingen, de link en `#LifeImitatesArt`. **Nooit het camerabeeld of de naam die de bezoeker invulde.** Hoogstens 20 poses per uur.
+- **Tag mij**: vul je `@jij@server` in, dan zoekt de site dat account via WebFinger, zet het in `cc` en in een `Mention`, en stuurt de Note ook naar jouw inbox. Je krijgt dan een melding in Mastodon.
+- **Reacties**: likes, boosts en antwoorden op een pose komen onder die pose, naast de webmentions, met "via de fediverse". HTML van buiten wordt gewone tekst. Wordt een antwoord verwijderd, dan verdwijnt het ook hier.
+- **Verwijderen**: verwijder je een pose bij *Beheer*, dan krijgen de volgers een `Delete`.
+- **Online testen**: dit kan alleen op een publiek https-adres, dus op Plesk. Zoek `@museum@<jouw domein>` in Mastodon, volg het, bewaar een pose en antwoord erop.
+- **Lokaal testen**: `test/fediverse.test.js` maakt een nagemaakte fediverse-gebruiker "alice" met een eigen sleutel. Alice volgt, krijgt de pose, geeft een like, antwoordt en ontvolgt, met echte handtekeningen in beide richtingen.
 
 ## Bestanden
 
@@ -163,7 +164,8 @@ src/
   paginas.js            HTML voor /pose/…, /poses en /webmentions (microformats2, SVG-stokfiguren)
   webmention.js         endpoint zoeken, versturen, bron lezen met cheerio
   rss.js                RSS 2.0-feed met de nieuwste poses
-  mastodon.js           nieuwe poses posten op een Mastodon-botaccount
+  activitypub.js        ActivityPub: sleutels, HTTP Signatures, actor, Note, WebFinger opzoeken, bezorgen
+  fediverse.js          de routes van @museum: webfinger, actor, inbox, outbox, notes
   veilig-ophalen.js     fetch die geen interne adressen bezoekt
   opslag.js, limiet.js  JSON-bestanden bewaren, aantal aanvragen per IP begrenzen
 test/                   node --test (ook een test die de echte server start)

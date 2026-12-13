@@ -366,17 +366,11 @@ function zetVast() {
   form.hidden = false;
 }
 
-// Staat er een Mastodon-botaccount klaar? Dan het vinkje tonen.
-fetch('/api/mastodon').then((r) => r.json()).then(({ aan, profiel }) => {
-  if (!aan) return;
-  $('mastodon-keuze').hidden = false;
-  if (profiel) {
-    $('mastodon-account').href = profiel.url;
-    $('mastodon-account').textContent = `@${profiel.acct}`;
-  } else {
-    $('mastodon-account').removeAttribute('href');
-  }
+// De naam van ons fediverse-account (@museum@<domein>) in het formulier zetten.
+fetch('/api/fediverse').then((r) => r.json()).then(({ account }) => {
+  $('fediverse-account').textContent = account;
 }).catch(() => {});
+$('bewaar').fediverse.onchange = (e) => ($('tag-veld').hidden = !e.target.checked);
 
 $('bewaar').onsubmit = async (e) => {
   e.preventDefault();
@@ -395,7 +389,8 @@ $('bewaar').onsubmit = async (e) => {
         naam: form.naam.value,
         link: form.link.value.trim() || null,
         foto: form.foto.checked && fotoCanvas ? fotoCanvas.toDataURL('image/jpeg', 0.8) : null,
-        mastodon: form.mastodon.checked,
+        fediverse: form.fediverse.checked,
+        tag: form.fediverse.checked ? form.tag.value.trim() || null : null,
       }),
     });
     const antwoord = await res.json().catch(() => ({}));
@@ -404,7 +399,7 @@ $('bewaar').onsubmit = async (e) => {
     link.href = antwoord.url;
     link.textContent = 'bekijk je pose';
     status.replaceChildren('Bewaard: ', link, '.');
-    if (antwoord.mastodon) status.append(document.createElement('br'), 'Wordt ook gedeeld op Mastodon.');
+    if (antwoord.fediverse) status.append(document.createElement('br'), 'Wordt ook gedeeld op de fediverse.');
     if (antwoord.webmention) status.append(document.createElement('br'), `Webmention: ${antwoord.webmention.bericht}`);
   } catch (err) {
     status.textContent = `Bewaren lukte niet: ${err.message}`;
