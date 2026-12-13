@@ -1,22 +1,3 @@
-# Dependencies & environment secrets
 node_modules/
+.cache/
 .env
-.env.local
-
-# Private RSA keys (auto-generated on first start — never commit!)
-data/ap-keys.json
-
-# Runtime federation & mention logs
-data/webmentions.json
-data/sent-webmentions.json
-data/ap-followers.json
-data/ap-outbox.json
-data/ap-inbox.json
-data/ap-deliveries.json
-data/ap-peers.json
-public/uploads/emoji-shares/*.png
-*.tmp
-
-# OS & editor files
-.DS_Store
-Thumbs.db

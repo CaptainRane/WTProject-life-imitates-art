@@ -1,25 +1,30 @@
 {
   "name": "life-imitates-art",
   "version": "1.0.0",
-  "description": "Life Imitates Art — Het virtueel en geprojecteerd museum dat je nadoet (Linked Data/Comunica, RSS 2.0, Webmention, ActivityPub, Interactive Projection Mapping & p5.js Generative Art).",
-  "author": "Julian Van Deynse",
-  "license": "MIT",
+  "description": "Poseer voor de webcam en vind een schilderij met dezelfde houding. Gebouwd rond TensorFlow.js.",
+  "private": true,
   "type": "module",
-  "engines": {
-    "node": ">=22.9.0"
-  },
+  "license": "MIT",
+  "author": "Julian Van Deynse",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch --env-file-if-exists=.env server.js",
-    "test": "node --test",
-    "keys": "node scripts/print-ap-keys.js",
-    "harvest": "node scripts/harvest-wikidata.js"
+    "schilderijen": "node scripts/haal-schilderijen.js",
+    "analyseer": "node scripts/analyseer.js",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "engines": {
+    "node": ">=20"
   },
   "dependencies": {
-    "@comunica/query-sparql": "^5.5.1",
-    "cheerio": "^1.2.0",
-    "ejs": "^3.1.10",
-    "express": "^5.1.0",
-    "n3": "^2.13.12"
+    "express": "^5.1.0"
+  },
+  "devDependencies": {
+    "@tensorflow-models/coco-ssd": "^2.2.3",
+    "@tensorflow-models/mobilenet": "^2.1.1",
+    "@tensorflow/tfjs-backend-cpu": "^4.22.0",
+    "@tensorflow/tfjs-backend-wasm": "^4.22.0",
+    "@tensorflow/tfjs-converter": "^4.22.0",
+    "@tensorflow/tfjs-core": "^4.22.0",
+    "sharp": "^0.34.0"
   }
 }

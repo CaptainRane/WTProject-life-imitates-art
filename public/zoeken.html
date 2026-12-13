@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zoeken · Life Imitates Art</title>
+  <meta name="description" content="Zoek in 250 beroemde schilderijen op houding, kleur, voorwerpen en dieren, zoals TensorFlow.js ze zag.">
+  <link rel="icon" href="icoon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..800;1,9..144,400..800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="css/stijl.css">
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js" defer></script>
+  <script src="js/zoeken.js" type="module"></script>
+</head>
+<body>
+  <header class="kop">
+    <a class="logo" href="./">Life <em>Imitates</em> Art</a>
+    <nav>
+      <a href="./">Poseer</a>
+      <a href="zoeken.html" aria-current="page">Zoeken</a>
+    </nav>
+  </header>
+
+  <main class="zoeken">
+    <section class="zoekkop">
+      <h1>Wat zie je op het doek?</h1>
+      <p>Zoek in <span id="totaal">250</span> beroemde schilderijen. Houdingen, voorwerpen, dieren en kleuren heeft TensorFlow.js zelf in de schilderijen gezien. Titels, makers en wat er is afgebeeld komen van Wikidata.</p>
+      <form id="zoekform" role="search">
+        <input type="search" id="vraag" placeholder="paard, armen omhoog, rood, zee, Rembrandt…" aria-label="Zoek in de schilderijen" autocomplete="off">
+        <button class="hoofd" type="submit">Zoek</button>
+      </form>
+      <p class="voorbeelden" id="voorbeelden">Probeer:</p>
+    </section>
+
+    <section class="filters" aria-label="Filters">
+      <div class="filter">
+        <span class="label">Kleur</span>
+        <div class="stalen" id="stalen"></div>
+        <label class="eigen" title="Kies een eigen kleur: TensorFlow.js zet de schilderijen met die kleur bovenaan">
+          <input type="color" id="eigen-kleur" value="#2f5a9e"> eigen kleur
+        </label>
+      </div>
+      <div class="filter">
+        <span class="label">Personen</span>
+        <div class="keuzes" id="personen-filter" role="group" aria-label="Aantal personen">
+          <button type="button" data-waarde="" aria-pressed="true">alle</button>
+          <button type="button" data-waarde="1" aria-pressed="false">1</button>
+          <button type="button" data-waarde="2" aria-pressed="false">2</button>
+          <button type="button" data-waarde="3-5" aria-pressed="false">3 – 5</button>
+          <button type="button" data-waarde="6+" aria-pressed="false">6 +</button>
+        </div>
+      </div>
+      <div class="filter">
+        <label class="label" for="houding-filter">Houding</label>
+        <select id="houding-filter"><option value="">alle houdingen</option></select>
+      </div>
+      <div class="filter">
+        <span class="label">Sfeer</span>
+        <div class="keuzes" id="kenmerk-filter" role="group" aria-label="Sfeer"></div>
+      </div>
+    </section>
+
+    <div class="resultaatkop">
+      <p id="aantal-resultaten" role="status">Laden…</p>
+      <button id="wis" hidden>Alles wissen</button>
+    </div>
+    <ul class="raster" id="raster"></ul>
+  </main>
+
+  <dialog id="detail" aria-labelledby="d-titel">
+    <button class="sluit" id="sluit" aria-label="Sluiten">×</button>
+    <div class="detail">
+      <div>
+        <div class="doek">
+          <img id="d-beeld" alt="">
+          <canvas id="d-laag"></canvas>
+        </div>
+        <div class="lagen">
+          <label><input type="checkbox" id="toon-figuren" checked> figuren <small>MoveNet</small></label>
+          <label><input type="checkbox" id="toon-voorwerpen"> voorwerpen <small>COCO-SSD</small></label>
+        </div>
+        <div class="palet" id="d-palet" aria-label="Kleuren gevonden met k-means"></div>
+      </div>
+      <div class="info">
+        <h2 id="d-titel"></h2>
+        <p id="d-maker" class="maker"></p>
+        <p id="d-beschrijving" class="klein"></p>
+        <div id="d-tags"></div>
+        <div class="acties">
+          <a class="knop hoofd" id="d-probeer" href="./">Doe deze houding na</a>
+          <a class="knop" id="d-wikidata" target="_blank" rel="noopener">Wikidata</a>
+          <a class="knop" id="d-commons" target="_blank" rel="noopener">Afbeelding</a>
+        </div>
+        <h3>Lijkt op <small>volgens MobileNet</small></h3>
+        <ul class="ook" id="d-lijkt"></ul>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Poseer · Life Imitates Art</title>
+  <meta name="description" content="Sta voor je webcam en vind een beroemd schilderij met dezelfde houding. Alles gebeurt in je browser met TensorFlow.js.">
+  <link rel="icon" href="icoon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..800;1,9..144,400..800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="css/stijl.css">
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@2.1.3/dist/pose-detection.min.js" defer></script>
+  <script src="js/poseer.js" type="module"></script>
+</head>
+<body class="donker">
+  <header class="kop">
+    <a class="logo" href="./">Life <em>Imitates</em> Art</a>
+    <nav>
+      <a href="./" aria-current="page">Poseer</a>
+      <a href="zoeken.html">Zoeken</a>
+    </nav>
+  </header>
+
+  <main class="poseer">
+    <section class="podium" aria-label="Camera">
+      <div class="beeld" id="beeld">
+        <video id="video" playsinline muted hidden></video>
+        <img id="foto" alt="" hidden>
+        <canvas id="laag"></canvas>
+        <div class="leeg" id="leeg">
+          <p class="groot">Sta stil.<br>Wie ben jij in de kunstgeschiedenis?</p>
+          <p>Zet je camera aan en neem een houding aan. TensorFlow.js zoekt een schilderij waarin iemand net zo staat.</p>
+        </div>
+        <div class="teller" id="teller" hidden><span id="aantal">0</span><small id="aantal-tekst">personen in beeld</small></div>
+      </div>
+
+      <div class="knoppen">
+        <button class="hoofd" id="camera">Camera aan</button>
+        <label class="knop">Foto kiezen<input type="file" id="bestand" accept="image/*" hidden></label>
+        <label class="kies">of probeer met een schilderij
+          <select id="schilderij-kiezer"><option value="">kies…</option></select>
+        </label>
+        <button id="vast" aria-pressed="false" disabled>Houd vast</button>
+      </div>
+      <p class="status" id="status" role="status">Modellen laden…</p>
+
+      <ul class="personen" id="personen" aria-live="polite"></ul>
+    </section>
+
+    <section class="match" aria-label="Schilderij met dezelfde houding">
+      <p class="bovenschrift">Jouw schilderij</p>
+      <p class="wacht" id="wacht">Hier verschijnt het schilderij waarin iemand staat zoals jij.</p>
+      <figure class="lijst" id="lijst" hidden>
+        <div class="doek">
+          <img id="match-beeld" alt="">
+          <canvas id="match-laag"></canvas>
+        </div>
+        <figcaption>
+          <h1 id="match-titel">Nog niemand gezien</h1>
+          <p id="match-maker"></p>
+          <p class="meter"><span id="match-score">–</span> <span id="match-uitleg">gelijk</span></p>
+          <p class="noot" id="match-noot" hidden>Op dit schilderij vond MoveNet niemand. De figuur (in stippellijn) is met de hand aangeduid.</p>
+          <a id="match-link" href="zoeken.html" hidden>Meer over dit schilderij →</a>
+        </figcaption>
+      </figure>
+      <p class="bovenschrift">Ook goed</p>
+      <ol class="ook" id="ook"></ol>
+    </section>
+  </main>
+
+  <footer class="motor" aria-label="Wat TensorFlow.js doet">
+    <span><b>MoveNet</b> MultiPose Lightning</span>
+    <span>backend <b id="m-backend">–</b></span>
+    <span>houding zoeken <b id="m-tijd">–</b></span>
+    <span>vergelijken <b id="m-vergelijk">–</b></span>
+    <span>figuren <b id="m-figuren">–</b></span>
+    <span>tensors in geheugen <b id="m-tensors">–</b></span>
+    <span class="privacy">Je camerabeeld blijft op je eigen computer.</span>
+  </footer>
+</body>
+</html>
