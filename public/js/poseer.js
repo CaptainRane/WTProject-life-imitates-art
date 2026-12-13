@@ -14,6 +14,8 @@ let bron = null; // 'camera', 'foto' of 'schilderij'
 let zonder = null; // bij een schilderij: dat schilderij zelf niet als antwoord geven
 let vast = false;
 let huidige = null; // het getoonde resultaat
+let laatste = null; // de personen van de laatste frame
+let vastgezet = null; // wat er te zien was toen je op Houd vast klikte
 const gemiddelde = new Map(); // afgevlakte score per schilderij, zodat het beeld niet flikkert
 
 // --- Opstarten ---------------------------------------------------------------------------------
@@ -180,6 +182,8 @@ async function analyseer(bronBeeld, breedte, hoogte) {
       .sort((a, b) => middenX(a) - middenX(b));
   }
 
+  laatste = { personen, breedte, hoogte, camera, beeld: bronBeeld };
+
   if (!vast && personen.length && vergelijker) {
     const uitslag = vergelijker.rangschik(personen, { zonder });
     huidige = kiesBeste(uitslag, camera);
@@ -314,6 +318,84 @@ $('vast').onclick = (e) => {
   vast = !vast;
   e.target.setAttribute('aria-pressed', vast);
   e.target.textContent = vast ? 'Loslaten' : 'Houd vast';
+  if (vast) zetVast();
+  else {
+    vastgezet = null;
+    $('bewaar').hidden = true;
+  }
+};
+
+// --- Bewaren -------------------------------------------------------------------------------------
+
+// Onthoud wat er nu te zien is: de personen, het schilderij en (voor als je dat wilt) het camerabeeld.
+function zetVast() {
+  vastgezet = null;
+  $('bewaar').hidden = true;
+  if (!laatste?.personen.length || !huidige) return;
+  const { personen, breedte, hoogte, camera, beeld: bronBeeld } = laatste;
+  // Punten als fractie van het beeld, gespiegeld zoals je jezelf zag.
+  const punten = personen.map((kp) => kp.map(([x, y, s]) => [camera ? 1 - x / breedte : x / breedte, y / hoogte, s]));
+
+  let fotoCanvas = null;
+  if (bron !== 'schilderij') {
+    const schaal = Math.min(1, 640 / breedte);
+    fotoCanvas = document.createElement('canvas');
+    fotoCanvas.width = Math.round(breedte * schaal);
+    fotoCanvas.height = Math.round(hoogte * schaal);
+    const ctx = fotoCanvas.getContext('2d');
+    if (camera) {
+      ctx.translate(fotoCanvas.width, 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.drawImage(bronBeeld, 0, 0, fotoCanvas.width, fotoCanvas.height);
+  }
+
+  vastgezet = {
+    schilderij: huidige.schilderij.id,
+    score: huidige.score,
+    koppels: huidige.koppels.map((k) => k && { figuur: k.figuur, waarde: k.waarde }),
+    personen: punten,
+    verhouding: breedte / hoogte,
+    fotoCanvas,
+  };
+  const form = $('bewaar');
+  form.foto.checked = false;
+  $('foto-keuze').hidden = !fotoCanvas;
+  $('bewaar-knop').disabled = false;
+  $('bewaar-status').textContent = '';
+  form.hidden = false;
+}
+
+$('bewaar').onsubmit = async (e) => {
+  e.preventDefault();
+  if (!vastgezet) return;
+  const form = e.target;
+  const status = $('bewaar-status');
+  const { fotoCanvas, ...gegevens } = vastgezet;
+  $('bewaar-knop').disabled = true;
+  status.textContent = form.link.value ? 'Bewaren en webmention versturen…' : 'Bewaren…';
+  try {
+    const res = await fetch('/api/poses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...gegevens,
+        naam: form.naam.value,
+        link: form.link.value.trim() || null,
+        foto: form.foto.checked && fotoCanvas ? fotoCanvas.toDataURL('image/jpeg', 0.8) : null,
+      }),
+    });
+    const antwoord = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(antwoord.fout || `HTTP ${res.status}`);
+    const link = document.createElement('a');
+    link.href = antwoord.url;
+    link.textContent = 'bekijk je pose';
+    status.replaceChildren('Bewaard: ', link, '.');
+    if (antwoord.webmention) status.append(document.createElement('br'), `Webmention: ${antwoord.webmention.bericht}`);
+  } catch (err) {
+    status.textContent = `Bewaren lukte niet: ${err.message}`;
+    $('bewaar-knop').disabled = false;
+  }
 };
 
 start();

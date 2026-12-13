@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Poseer · Life Imitates Art</title>
   <meta name="description" content="Sta voor je webcam en vind een beroemd schilderij met dezelfde houding. Alles gebeurt in je browser met TensorFlow.js.">
+  <link rel="alternate" type="application/rss+xml" title="Bewaarde poses · Life Imitates Art" href="/rss.xml">
   <link rel="icon" href="icoon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,6 +21,7 @@
     <nav>
       <a href="./" aria-current="page">Poseer</a>
       <a href="zoeken.html">Zoeken</a>
+      <a href="poses">Poses</a>
     </nav>
   </header>
 
@@ -45,6 +47,19 @@
         <button id="vast" aria-pressed="false" disabled>Houd vast</button>
       </div>
       <p class="status" id="status" role="status">Modellen laden…</p>
+
+      <form class="bewaar" id="bewaar" hidden>
+        <h2>Bewaar deze pose</h2>
+        <p class="klein">Je pose krijgt een eigen pagina op de site, naast het schilderij. Iedereen met de link kan ze zien.</p>
+        <label>Naam bij de pose <small>mag leeg blijven, een bijnaam is genoeg</small>
+          <input name="naam" maxlength="40" autocomplete="off"></label>
+        <label class="vink" id="foto-keuze"><input type="checkbox" name="foto">
+          <span>Ook mijn camerabeeld bewaren. Zonder vinkje bewaart de site alleen het stokfiguurtje. Staan er anderen mee in beeld? Vraag het hen eerst.</span></label>
+        <label>Stuur een webmention naar <small>optioneel: een blogpost of een andere pose waarop je reageert</small>
+          <input name="link" type="url" placeholder="https://…" maxlength="500"></label>
+        <button class="hoofd" id="bewaar-knop">Bewaar</button>
+        <p class="status" id="bewaar-status" role="status"></p>
+      </form>
 
       <ul class="personen" id="personen" aria-live="polite"></ul>
     </section>
@@ -77,7 +92,7 @@
     <span>vergelijken <b id="m-vergelijk">–</b></span>
     <span>figuren <b id="m-figuren">–</b></span>
     <span>tensors in geheugen <b id="m-tensors">–</b></span>
-    <span class="privacy">Je camerabeeld blijft op je eigen computer.</span>
+    <span class="privacy">Je camerabeeld blijft op je eigen computer, tenzij je het zelf bewaart.</span>
   </footer>
 </body>
 </html>

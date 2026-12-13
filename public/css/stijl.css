@@ -536,3 +536,101 @@ dialog::backdrop { background: rgba(20, 16, 10, 0.6); backdrop-filter: blur(3px)
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* --- Bewaren --------------------------------------------------------------------------------------- */
+
+.bewaar {
+  display: grid;
+  gap: 0.8rem;
+  margin: 1rem 0;
+  padding: 1.1rem 1.2rem;
+  border: 1px solid var(--lijn);
+  border-radius: var(--radius);
+  background: var(--papier-2);
+}
+.bewaar[hidden], .vink[hidden] { display: none; }
+.bewaar h2 { margin: 0; font: 600 1.25rem/1.2 var(--serif); }
+.bewaar p { margin: 0; }
+.bewaar label { display: grid; gap: 0.3rem; font-weight: 500; }
+.bewaar label small { font-weight: 400; color: var(--zacht); }
+.bewaar .vink { display: flex; gap: 0.6rem; align-items: flex-start; font-weight: 400; }
+.bewaar .vink input { margin-top: 0.3rem; }
+.bewaar button { justify-self: start; }
+.bewaar input[type='url'], .bewaar input:not([type]), .wm-form input, .beheer input[type='password'] {
+  font: inherit;
+  color: inherit;
+  padding: 0.5em 0.8em;
+  border: 1px solid var(--lijn);
+  border-radius: 8px;
+  background: var(--papier);
+  width: 100%;
+}
+.klein { font-size: 0.88rem; color: var(--zacht); }
+
+/* --- Pagina van een pose ----------------------------------------------------------------------------- */
+
+.pose-pagina {
+  flex: 1;
+  width: min(1100px, 100%);
+  margin: 0 auto;
+  padding: 2rem clamp(1rem, 4vw, 3rem) 3rem;
+}
+.pose-pagina h1 { font: 600 clamp(1.8rem, 4vw, 2.8rem)/1.1 var(--serif); margin: 0.2rem 0 1.4rem; letter-spacing: -0.01em; }
+.pose-pagina .bovenschrift a { color: inherit; }
+.naast { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 1.5rem; align-items: start; }
+.naast figure { margin: 0; }
+.naast figcaption { margin-top: 0.5rem; color: var(--zacht); font-size: 0.92rem; }
+.pose-beeld { position: relative; display: block; border-radius: 6px; overflow: hidden; background: #000; }
+.pose-beeld > img { display: block; width: 100%; height: auto; }
+.naast .met-beeld { width: fit-content; max-width: 100%; }
+.naast .met-beeld > img { width: auto; max-width: 100%; max-height: 72vh; }
+.naast .zonder-foto { max-height: 72vh; }
+.zonder-foto { background: radial-gradient(circle at 50% 40%, #2b2620, #0d0c0a); }
+.figuren { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.figuren path { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 4px; vector-effect: non-scaling-stroke; }
+.figuren .schaduw { stroke: rgba(0, 0, 0, 0.45); stroke-width: 7px; }
+.figuren .stip { stroke: #fff; stroke-width: 7px; }
+.e-content { max-width: 65ch; margin-top: 1.4rem; }
+.pose-score { font: 600 1.5rem var(--serif); color: var(--accent); }
+.pose-pagina .acties { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.2rem; }
+.melding { padding: 0.8rem 1rem; border: 1px solid var(--accent); border-radius: var(--radius); margin: 0 0 1.4rem; }
+
+.webmentions { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--lijn); max-width: 70ch; }
+.webmentions h2 { font: 600 1.5rem var(--serif); margin: 0 0 0.8rem; }
+.wm-kort, .wm-lang { list-style: none; padding: 0; margin: 0 0 1.2rem; display: grid; gap: 0.5rem; }
+.wm-kort { display: flex; flex-wrap: wrap; gap: 0.5rem 1.2rem; }
+.wm-soort { color: var(--accent); }
+.wm-lang li { padding: 0.8rem 1rem; border: 1px solid var(--lijn); border-radius: var(--radius); }
+.wm-lang p { margin: 0.2rem 0; }
+.wm-kop { color: var(--zacht); font-size: 0.92rem; }
+.wm-kop b { color: var(--inkt); }
+.wm-titel { font-weight: 600; }
+.wm-form { display: grid; gap: 0.5rem; margin-top: 1.2rem; }
+.wm-form div { display: flex; gap: 0.5rem; }
+.wm-form button { white-space: nowrap; }
+.beheer { margin-top: 2rem; color: var(--zacht); }
+.beheer form { display: grid; gap: 0.5rem; margin-top: 0.8rem; max-width: 40ch; }
+.beheer button { justify-self: start; }
+
+/* --- Lijst van poses ------------------------------------------------------------------------------- */
+
+.pose-raster {
+  list-style: none;
+  padding: 0 0 3rem;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1.4rem;
+}
+.pose-raster a { display: grid; gap: 0.35rem; text-decoration: none; }
+.pose-raster .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; height: 190px; }
+.pose-raster .duo > * { height: 190px; width: 100%; object-fit: cover; border-radius: 6px; }
+.pose-raster a:hover .p-name { text-decoration: underline; }
+.pose-raster .p-name { font-weight: 600; }
+.leeg-lijst { color: var(--zacht); }
+
+.tabel { overflow-x: auto; padding-bottom: 3rem; }
+.tabel table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+.tabel th, .tabel td { text-align: left; padding: 0.5rem 0.7rem; border-bottom: 1px solid var(--lijn); vertical-align: top; }
+.tabel .goed { color: #1d7a4d; }
+.tabel .slecht { color: var(--accent); }

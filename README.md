@@ -2,7 +2,9 @@
 
 Sta voor je webcam, neem een houding aan en de site zoekt een beroemd schilderij waarin iemand net zo staat. Met meer mensen tegelijk zoekt hij een schilderij met een groep die op jullie lijkt.
 
-Alles draait op **TensorFlow.js**, in je eigen browser. Je camerabeeld wordt nergens naartoe gestuurd.
+Alles draait op **TensorFlow.js**, in je eigen browser. Je camerabeeld wordt nergens naartoe gestuurd, tenzij je zelf kiest om het bij een pose te bewaren.
+
+Klik op **Houd vast** en je kunt je pose bewaren. Ze krijgt dan een eigen pagina die **webmentions** kan versturen en ontvangen, en ze verschijnt in de **RSS-feed** (`/rss.xml`).
 
 Project voor het vak *Web Topics*. Het vertrekt van de TensorFlow.js-workshop (`../Project/workshop/tensorflowjs`), vooral oefening 5 (*Strike a pose*) en 6 (*Painting search*).
 
@@ -11,6 +13,7 @@ Project voor het vak *Web Topics*. Het vertrekt van de TensorFlow.js-workshop (`
 | Pagina | Wat je doet | TensorFlow.js |
 |---|---|---|
 | **Poseer** (`/`) | Camera aan, foto kiezen of een schilderij proberen. Je ziet hoeveel personen er in beeld zijn, welke houding elk aanneemt en welk schilderij het best past. | MoveNet MultiPose vindt tot 6 personen per frame. Een `tf.matMul` vergelijkt elke persoon in een keer met alle figuren uit alle schilderijen. |
+| **Poses** (`/poses`, `/pose/…`) | Bewaarde poses: je stokfiguur (of camerabeeld) naast het schilderij, met de webmentions eronder. | De punten van MoveNet worden op de server als SVG getekend. |
 | **Zoeken** (`/zoeken.html`) | Zoek op woorden (paard, armen gespreid, rood, zee, Rembrandt…), filter op kleur, aantal personen, houding en sfeer, of kies een eigen kleur. Klik op een schilderij voor de details. | De tags komen van MoveNet (houdingen), COCO-SSD (voorwerpen en dieren), k-means met tensors (kleuren) en MobileNet (gelijkende schilderijen). Zoeken op een eigen kleur rekent met tensors in de browser. |
 
 ## Starten
@@ -20,8 +23,16 @@ Je hebt [Node.js](https://nodejs.org) 20 of nieuwer nodig.
 ```bash
 npm install
 npm start          # http://localhost:3000
-npm test           # tests voor houdingen, zoeken en kleuren
+npm test           # tests voor houdingen, zoeken, poses, webmentions en RSS
 ```
+
+Omgevingsvariabelen (in Plesk bij *Custom environment variables*, nooit in de code):
+
+| Naam | Waarvoor |
+|---|---|
+| `BASE_URL` | Het publieke adres, bv. `https://jouwdomein.be`. Nodig online: zo weet de server zijn eigen adres voor webmentions en de links in de RSS-feed. |
+| `ADMIN_PASSWORD` | Wachtwoord om poses en webmentions te verwijderen (onder *Beheer* op een posepagina). Leeg = verwijderen staat uit. |
+| `OPSLAG` | Map voor bewaarde poses, foto's en webmentions. Standaard `opslag/` (staat in `.gitignore`). |
 
 De schilderijen en hun tags staan al in `public/data/schilderijen.json` en `public/schilderijen/`. Je hoeft de volgende stappen dus alleen te doen als je ze opnieuw wilt maken.
 
@@ -79,6 +90,29 @@ k-means met tensors: elke pixel is een punt met drie getallen (rood, groen, blau
 
 Zoeken op een eigen kleur gebeurt in CIELAB, een kleurruimte waarin afstand ongeveer overeenkomt met wat je ziet. Voor alle schilderijen tegelijk: `aandeel × exp(-afstand / 20)`, opgeteld per schilderij.
 
+### 5. Poses bewaren
+
+Na **Houd vast** verschijnt een formulier. De browser stuurt de 17 punten per persoon (als fractie van het beeld), het gevonden schilderij en de score naar `POST /api/poses`. Het camerabeeld (een JPEG van 640 px) gaat alleen mee als je het vinkje aanzet. De server controleert alles (`src/poses.js`): getallen worden begrensd, tekst ingekort, een foto moet echt een kleine JPEG zijn. Per IP-adres kan dit 6 keer per 10 minuten, en 300 keer per dag voor de hele site.
+
+Elke pose krijgt een pagina `/pose/<id>` met microformats2: `h-entry`, `p-name`, `dt-published`, `u-url`, `u-photo`, `e-content`, `p-author h-card` en `u-in-reply-to` als je op iets reageerde. `/poses` is een `h-feed` met alle poses.
+
+### 6. Webmention
+
+- **Ontvangen**: elke posepagina meldt het endpoint `/webmention` in een HTTP `Link`-header en in `<link rel="webmention">`. `POST /webmention` controleert source en target meteen en antwoordt `202`. Daarna haalt de server de bron op, een voor een, en kijkt of die echt naar de pose linkt. Met cheerio leest hij de microformats: `u-like-of` wordt een like, `u-repost-of` een repost, `u-in-reply-to` een reactie, de rest een vermelding. Een bron die niet meer linkt of `410 Gone` geeft, wordt gewist. Onder elke pose staat ook een formulier om zelf een webmention te sturen.
+- **Versturen**: vul je bij het bewaren een link in, dan zoekt de server het endpoint van die pagina (eerst de `Link`-header, dan `<link>` of `<a rel="webmention">`) en stuurt hij `source` en `target`. Verwijder je een pose, dan gaat er nog een webmention naar dezelfde link, zodat die site ziet dat de pagina weg is.
+- **Zelf testen**: bewaar een pose, en bewaar dan een tweede pose met de link van de eerste. De server stuurt zichzelf een webmention en de reactie verschijnt onder de eerste pose. `/webmentions` toont wat er verstuurd en ontvangen is. Online kun je het ook testen met een blogpost of met [webmention.rocks](https://webmention.rocks).
+- **Veiligheid**: de server bezoekt online geen interne adressen (zoals 127.0.0.1 of 192.168.x.x) en volgt hoogstens 5 doorverwijzingen (`src/veilig-ophalen.js`). Alle tekst van andere sites wordt ge-escaped, en externe links krijgen `rel="nofollow ugc"`.
+
+### 7. RSS
+
+`/rss.xml` (ook op `/feed.xml`) is een RSS 2.0-feed met de 20 nieuwste poses (`src/rss.js`).
+
+- Per pose: `title`, `link`, `guid` (de vaste link van de pose), `pubDate` in RFC 822, `dc:creator`, een `description` met een afbeelding en de score, en `category` met het schilderij en de houdingen.
+- Media RSS geeft `media:content` en `media:thumbnail` met het schilderij. Een `atom:link rel="self"` geeft het adres van de feed zelf.
+- Elke pagina heeft auto-discovery: `<link rel="alternate" type="application/rss+xml" href="/rss.xml">`. Een feedlezer of browser vindt de feed dus vanzelf. Op `/poses` staat ook een knop.
+- Tekst wordt ge-escaped. In titels worden `&` en `<` hexadecimale verwijzingen (`&#x26;`), zoals de W3C-validator aanraadt.
+- De [W3C Feed Validation Service](https://validator.w3.org/feed/) vond de feed geldig. Test het online met het adres van je site.
+
 ## Bestanden
 
 ```
@@ -92,6 +126,7 @@ public/
   js/kleuren.js   kleurnamen, hex, CIELAB
   js/teken.js     stokfiguren en labels op een canvas
   js/data.js      schilderijen.json inladen
+  js/pose-pagina.js  de kopieerknop op een posepagina
   data/schilderijen.json   250 schilderijen met hun tags
   schilderijen/            de afbeeldingen (900 px en 420 px, webp)
 data/
@@ -101,8 +136,15 @@ data/
 scripts/
   haal-schilderijen.js  stap 1: Wikidata en Wikimedia Commons
   analyseer.js          stap 2: TensorFlow.js in Node
-test/                   node --test
-server.js               kleine Express-server (de webcam werkt niet op file://)
+src/
+  poses.js              een bewaarde pose controleren
+  paginas.js            HTML voor /pose/…, /poses en /webmentions (microformats2, SVG-stokfiguren)
+  webmention.js         endpoint zoeken, versturen, bron lezen met cheerio
+  rss.js                RSS 2.0-feed met de nieuwste poses
+  veilig-ophalen.js     fetch die geen interne adressen bezoekt
+  opslag.js, limiet.js  JSON-bestanden bewaren, aantal aanvragen per IP begrenzen
+test/                   node --test (ook een test die de echte server start)
+server.js               Express: de pagina's, /api/poses en /webmention
 ```
 
 ## Beperkingen
@@ -113,6 +155,8 @@ server.js               kleine Express-server (de webcam werkt niet op file://)
 - De handmatige figuren zijn geschat op het oog, met een raster over het schilderij. Ze zijn niet nauwkeuriger dan wat MoveNet zou geven.
 - De houdingsnamen zijn regels, geen getraind model. Bij een half zichtbare figuur kunnen ze ernaast zitten.
 - De Wikidata-gegevens zijn in het Nederlands waar die er zijn, anders in het Engels.
+- Bewaarde poses en webmentions staan in JSON-bestanden. Voor een schoolproject is dat genoeg, voor duizenden poses zou een database beter zijn.
+- Een webmention versturen vanaf `localhost` lukt alleen naar de eigen site: een andere site kan een pagina op jouw computer niet ophalen om te controleren.
 
 ## Bronnen
 
