@@ -1,8 +1,5 @@
-// Kleuren een naam geven en vergelijken. Gebruikt door scripts/analyseer.js, zoeken.js en de tests.
-
 export const KLEURNAMEN = ['rood', 'oranje', 'geel', 'groen', 'blauw', 'paars', 'roze', 'bruin', 'beige', 'zwart', 'grijs', 'wit'];
 
-// Een voorbeeldtint per naam, voor de bolletjes op de zoekpagina.
 export const VOORBEELD = {
   rood: '#b3261e', oranje: '#d9772b', geel: '#e3c04a', groen: '#4f7a3a', blauw: '#2f5a9e', paars: '#6b3f8f',
   roze: '#d98a9c', bruin: '#6e4a2c', beige: '#d8c6a3', zwart: '#141210', grijs: '#8a8680', wit: '#f3efe6',
@@ -28,12 +25,10 @@ export function naarHsl([r, g, b]) {
   return [h * 60, s, l];
 }
 
-// Gewone woorden voor een kleur, zoals iemand die het schilderij bekijkt ze zou gebruiken.
 export function kleurNaam(rgb) {
   const [h, s, l] = naarHsl(rgb);
   if (l < 0.12) return 'zwart';
   if (l > 0.88 && s < 0.5) return 'wit';
-  // Oude schilderijen zijn vaak gedempt: een flauwe warme tint is eerder bruin of beige dan grijs.
   const warm = h >= 15 && h < 70;
   if (s < 0.1 || (s < 0.2 && !warm)) return 'grijs';
   if (warm && (s < 0.5 || l > 0.75) && l > 0.6) return 'beige';
@@ -48,7 +43,6 @@ export function kleurNaam(rgb) {
   return l < 0.35 ? 'paars' : 'roze';
 }
 
-// sRGB naar CIELAB: een kleurruimte waarin afstand ongeveer overeenkomt met wat ogen zien.
 export function naarLab([r, g, b]) {
   const lin = (v) => {
     v /= 255;

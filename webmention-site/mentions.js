@@ -1,6 +1,3 @@
-// Haalt de webmentions voor deze pagina op bij webmention.io (JF2-formaat) en toont ze.
-// Alles wat van buiten komt, wordt als tekst gezet (textContent), nooit als HTML.
-
 const DOEL = 'https://webmention.julianvandeynse.ikdoeict.be/';
 const API = `https://webmention.io/api/mentions.jf2?target=${encodeURIComponent(DOEL)}&sort-by=published&sort-dir=down&per-page=100`;
 

@@ -1,16 +1,10 @@
-// RSS 2.0-feed met de nieuwste bewaarde poses (https://www.rssboard.org/rss-specification).
-// Met Media RSS voor de afbeeldingen en Dublin Core voor de maker.
-
 import { poseTitel, houdingenVan, aantalPersonen, esc } from './paginas.js';
 
 export const AANTAL_IN_FEED = 20;
 
-// esc() maakt tekst veilig voor XML: & < > " ' worden entiteiten.
 const xml = esc;
-// Gewone tekst (titel, maker, categorie): & en < als hexadecimale verwijzing, zoals de W3C-validator aanraadt.
-// Zo leest geen enkele feedlezer "&amp;" per ongeluk als HTML.
 const tekst = (t) => String(t ?? '').replace(/&/g, '&#x26;').replace(/</g, '&#x3C;').replace(/>/g, '&#x3E;');
-const datum = (iso) => new Date(iso).toUTCString(); // RFC 822, zoals RSS vraagt
+const datum = (iso) => new Date(iso).toUTCString();
 
 export function rssFeed({ poses, schilderijen, basis }) {
   const items = poses.map((pose) => {
@@ -20,7 +14,6 @@ export function rssFeed({ poses, schilderijen, basis }) {
     const houdingen = houdingenVan(pose);
     const zin = `${Math.round(pose.score * 100)}% gelijk aan ${s.titel}${s.makers.length ? ` van ${s.makers.join(', ')}` : ''}. ` +
       `TensorFlow.js zag ${aantalPersonen(pose)}: ${houdingen.join(', ')}.`;
-    // De beschrijving is HTML, ge-escaped binnen de XML (zo staat het in de RSS-specificatie).
     const html = `<p><img src="${xml(pose.foto ? `${basis}/fotos/${pose.id}.jpg` : schilderijBeeld)}" alt=""></p>` +
       `<p>${xml(zin)}</p>${pose.link ? `<p>Als reactie op <a href="${xml(pose.link)}">${xml(pose.link)}</a></p>` : ''}`;
     return `    <item>

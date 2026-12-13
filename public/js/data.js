@@ -1,4 +1,3 @@
-// De schilderijen inladen (een keer per pagina).
 let belofte;
 
 export function laadSchilderijen() {

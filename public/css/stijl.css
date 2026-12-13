@@ -1,6 +1,3 @@
-/* Life Imitates Art
-   Licht: papier en inkt (zoeken). Donker: een museumzaal 's avonds (poseer). */
-
 :root {
   --papier: #f4efe5;
   --papier-2: #ebe4d6;
@@ -653,7 +650,7 @@ dialog::backdrop { background: rgba(20, 16, 10, 0.6); backdrop-filter: blur(3px)
 
 /* --- Pixelversie van het schilderij (p5.js) --- */
 .doek canvas.pixel-doek {
-  width: calc(100% - 20px) !important; /* p5 zet zelf een vaste breedte in de style */
+  width: calc(100% - 20px) !important; /* p5 zet zelf een vaste breedte */
   height: calc(100% - 20px) !important;
   image-rendering: pixelated;
   transition: opacity 0.8s ease;

@@ -1,16 +1,3 @@
-// Stap 2: laat TensorFlow.js elk schilderij bekijken en kies de 250 beste.
-//
-//   npm run analyseer            -> analyseert alleen schilderijen die nog niet in de cache zitten
-//   npm run analyseer -- --opnieuw -> alles opnieuw
-//
-// Per schilderij:
-//   MoveNet MultiPose  -> de houding van elke figuur (17 punten)
-//   COCO-SSD           -> voorwerpen en dieren (paard, hond, boot, boek...) met hun plaats
-//   MobileNet          -> 1280 getallen die het beeld samenvatten, om gelijkende schilderijen te vinden
-//   k-means (tensors)  -> de 6 belangrijkste kleuren
-//
-// Resultaat: public/data/schilderijen.json en public/schilderijen/*.webp
-
 import { mkdir, readFile, readdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
@@ -38,16 +25,10 @@ const BEELDEN = path.join(ROOT, 'public', 'schilderijen');
 const rond = (n, d = 3) => Number(n.toFixed(d));
 
 // --- MoveNet: figuren zoeken -------------------------------------------------------------------
-// MoveNet is getraind op foto's. Op schilderijen vindt het een grote figuur het best op een klein
-// formaat en een groep kleine figuren het best op een groter formaat of in een uitsnede.
-// Daarom kijken we op verschillende manieren en voegen we de resultaten samen.
-// x, y, b(reedte) en h(oogte) zijn fracties van het schilderij, maat is de langste zijde in pixels.
 const ZICHTEN = [
   { x: 0, y: 0, b: 1, h: 1, maat: 256 }, { x: 0, y: 0, b: 1, h: 1, maat: 384 }, { x: 0, y: 0, b: 1, h: 1, maat: 512 },
   { x: 0, y: 0, b: 0.6, h: 1, maat: 320 }, { x: 0.2, y: 0, b: 0.6, h: 1, maat: 320 }, { x: 0.4, y: 0, b: 0.6, h: 1, maat: 320 },
 ];
-// Vindt MoveNet zo niemand, dan zoomen we verder in: zes overlappende stukken en het midden onderaan
-// (waar bij De Schreeuw de figuur staat).
 const EXTRA_ZICHTEN = [
   ...[0, 0.25, 0.5].flatMap((x) => [0, 0.4].map((y) => ({ x, y, b: 0.5, h: 0.6, maat: 256 }))),
   { x: 0.2, y: 0.3, b: 0.6, h: 0.7, maat: 256 }, { x: 0.2, y: 0.3, b: 0.6, h: 0.7, maat: 384 },
@@ -57,7 +38,6 @@ const MIN_PUNTEN = 8;
 
 async function moveNetZicht(model, beeld, breedte, hoogte, zicht) {
   const links = Math.round(zicht.x * breedte), boven = Math.round(zicht.y * hoogte);
-  // Door afronding mag de uitsnede niet buiten het beeld vallen.
   const w0 = Math.min(Math.round(zicht.b * breedte), breedte - links);
   const h0 = Math.min(Math.round(zicht.h * hoogte), hoogte - boven);
   const schaal = zicht.maat / Math.max(w0, h0);
@@ -67,10 +47,9 @@ async function moveNetZicht(model, beeld, breedte, hoogte, zicht) {
     .resize(w, h, { fit: 'fill' }).raw().toBuffer();
 
   const uit = tf.tidy(() => model.execute(tf.tensor(Int32Array.from(pixels), [1, h, w, 3], 'int32')));
-  const rijen = (await uit.array())[0]; // [6 personen][56]: 17 x (y, x, score), kader, score
+  const rijen = (await uit.array())[0];
   uit.dispose();
 
-  // Terug naar fracties van het hele schilderij.
   const naarX = (x) => (links + x * w0) / breedte;
   const naarY = (y) => (boven + y * h0) / hoogte;
   return rijen
@@ -102,7 +81,6 @@ async function zoekFiguren(model, beeld, breedte, hoogte) {
   if (!kandidaten.some(metSchouders)) {
     for (const zicht of EXTRA_ZICHTEN) kandidaten.push(...(await moveNetZicht(model, beeld, breedte, hoogte, zicht)));
   }
-  // Meest zekere eerst; een figuur die grotendeels over een vorige valt, is dezelfde persoon.
   kandidaten.sort((a, b) => b.score * aantalGezien(b.punten) - a.score * aantalGezien(a.punten));
   const figuren = [];
   for (const k of kandidaten) {
@@ -137,17 +115,13 @@ const NEDERLANDS = {
   oven: 'oven', toaster: 'broodrooster', sink: 'lavabo', refrigerator: 'koelkast', book: 'boek', clock: 'klok',
   vase: 'vaas', scissors: 'schaar', 'teddy bear': 'knuffelbeer', 'hair drier': 'haardroger', toothbrush: 'tandenborstel',
 };
-// Op schilderijen ziet COCO-SSD soms een tv of gsm waar die niet kan zijn. Die laten we weg.
 const ONMOGELIJK = new Set(['car', 'motorcycle', 'airplane', 'bus', 'train', 'truck', 'traffic light', 'fire hydrant',
   'stop sign', 'parking meter', 'frisbee', 'skis', 'snowboard', 'skateboard', 'surfboard', 'tennis racket',
   'baseball bat', 'baseball glove', 'tv', 'laptop', 'mouse', 'remote', 'keyboard', 'cell phone', 'microwave', 'oven',
   'toaster', 'refrigerator', 'hair drier', 'toothbrush', 'hot dog', 'pizza', 'donut', 'sandwich', 'toilet', 'teddy bear']);
 
-// Op schilderijen ziet COCO-SSD een groep mensen soms aan voor koeien of een olifant.
-// Zulke dieren houden we alleen als Wikidata ook zegt dat ze er staan.
 const ZELDEN = { koe: ['koe', 'rund', 'stier', 'os'], olifant: ['olifant'], giraf: ['giraf'], zebra: ['zebra'],
   beer: ['beer'], schaap: ['schaap', 'lam', 'ram'] };
-// Deze dingen moet COCO-SSD heel zeker zijn.
 const TWIJFEL = new Set(['paraplu', 'rugzak', 'koffer', 'vlieger', 'handtas', 'das', 'bank']);
 
 function geloofwaardig(v, afgebeeld) {
@@ -157,7 +131,7 @@ function geloofwaardig(v, afgebeeld) {
     return woorden.some((woord) => ZELDEN[v.naam].some((w) => woord === w || woord === `${w}en`));
   }
   if (TWIJFEL.has(v.naam)) return v.score >= 0.85;
-  return v.score >= 0.55; // daaronder ziet COCO-SSD op schilderijen te vaak dingen die er niet zijn
+  return v.score >= 0.55;
 }
 
 async function zoekVoorwerpen(model, pixels, breedte, hoogte) {
@@ -174,31 +148,24 @@ async function zoekVoorwerpen(model, pixels, breedte, hoogte) {
 }
 
 // --- k-means met tensors: de belangrijkste kleuren -----------------------------------------------
-// 1. Elke pixel is een punt in een 3D-ruimte (rood, groen, blauw).
-// 2. Kies 6 startkleuren, wijs elke pixel toe aan de dichtstbijzijnde, verschuif elke kleur
-//    naar het gemiddelde van zijn pixels. Twaalf keer herhalen.
-// (In Node schrijven we tf.matMul(a, b) in plaats van a.matMul(b): de korte vorm zit niet in tfjs-core.)
 function kmeans(pixels, k = 6, rondes = 12) {
   return tf.tidy(() => {
     const punten = tf.tensor2d(pixels, [pixels.length / 3, 3], 'float32');
     const n = punten.shape[0];
-    // Startkleuren: van donker naar licht, zodat het resultaat elke keer hetzelfde is.
     const volgorde = tf.topk(tf.neg(tf.sum(punten, 1)), n).indices;
     const stappen = tf.tensor1d(Array.from({ length: k }, (_, i) => Math.floor(((i + 0.5) / k) * n)), 'int32');
     let centra = tf.gather(punten, tf.gather(volgorde, stappen));
-    const lengtes = tf.sum(tf.square(punten), 1, true); // |p|² per pixel, verandert niet
+    const lengtes = tf.sum(tf.square(punten), 1, true);
     let groep;
     for (let r = 0; r < rondes; r++) {
-      // Afstand² van elke pixel tot elk centrum: |p|² - 2 p·c + |c|²
       const afstand = tf.add(
         tf.sub(lengtes, tf.mul(tf.matMul(punten, centra, false, true), 2)),
         tf.reshape(tf.sum(tf.square(centra), 1), [1, k]),
       );
       groep = tf.argMin(afstand, 1);
-      const lidmaatschap = tf.cast(tf.oneHot(groep, k), 'float32'); // [pixels, k]
+      const lidmaatschap = tf.cast(tf.oneHot(groep, k), 'float32');
       const aantal = tf.reshape(tf.sum(lidmaatschap, 0), [k, 1]);
-      const som = tf.matMul(lidmaatschap, punten, true, false); // [k, 3]
-      // Een lege groep houdt zijn oude kleur.
+      const som = tf.matMul(lidmaatschap, punten, true, false);
       centra = tf.where(tf.tile(tf.greater(aantal, 0), [1, 3]), tf.div(som, tf.maximum(aantal, 1)), centra);
     }
     const aandeel = tf.mean(tf.cast(tf.oneHot(groep, k), 'float32'), 0);
@@ -213,7 +180,6 @@ async function zoekKleuren(beeld) {
     .map((rgb, i) => ({ hex: naarHex(rgb), naam: kleurNaam(rgb), aandeel: rond(aandeel[i], 3) }))
     .filter((k) => k.aandeel > 0.01)
     .sort((a, b) => b.aandeel - a.aandeel);
-  // Een paar getallen over het hele schilderij, voor "licht", "warm", "kleurrijk"...
   let licht = 0, warm = 0, verzadigd = 0;
   for (let i = 0; i < pixels.length; i += 3) {
     const [, s, l] = naarHsl([pixels[i], pixels[i + 1], pixels[i + 2]]);
@@ -238,7 +204,6 @@ async function laadCache() {
 
 async function analyseer(kandidaten) {
   const cache = await laadCache();
-  // Ook opnieuw: schilderijen zonder bruikbare figuur die nog niet met de extra uitsneden bekeken zijn.
   const nieuw = kandidaten.filter((s) => !cache[s.id] || cache[s.id].fout || (!bruikbaar(cache[s.id]) && !cache[s.id].extra));
   if (!nieuw.length) return cache;
 
@@ -262,7 +227,7 @@ async function analyseer(kandidaten) {
       const vierkant = await beeld.clone().resize(224, 224, { fit: 'fill' }).raw().toBuffer();
       const kenmerk = tf.tidy(() => {
         const v = mobile.infer(tf.tensor3d(vierkant, [224, 224, 3], 'int32'), true);
-        return tf.squeeze(tf.div(v, tf.norm(v))); // lengte 1, zodat een vermenigvuldiging de cosinus geeft
+        return tf.squeeze(tf.div(v, tf.norm(v)));
       });
       const vector = Array.from(await kenmerk.data(), (x) => rond(x, 4));
       kenmerk.dispose();
@@ -281,13 +246,9 @@ async function analyseer(kandidaten) {
   return cache;
 }
 
-// Een schilderij is bruikbaar als er minstens een figuur met zichtbare schouders op staat.
-// De namen opnieuw berekenen uit de punten: zo hoeft een aanpassing in pose.js geen nieuwe analyse.
 const namenVan = (a, f) => houdingNamen(naarPixels(f.punten, a.breedte, a.hoogte));
 const bruikbaar = (a) => a && !a.fout && a.figuren.some((f) => namenVan(a, f).length > 0);
 
-// Eerst de vaste lijst met bekende houdingen, dan de bekendste andere schilderijen.
-// Hoogstens 75 portretten waarop alleen een bovenlijf staat, zodat er genoeg verschillende houdingen tussen zitten.
 function kies(kandidaten, cache) {
   const gekozen = [];
   let portretten = 0;
@@ -304,7 +265,6 @@ function kies(kandidaten, cache) {
   return gekozen.sort((a, b) => a.rang - b.rang);
 }
 
-// Relatieve woorden: "licht" betekent lichter dan twee derde van de andere schilderijen.
 function kenmerken(gekozen, cache) {
   const grens = (sleutel) => {
     const waarden = gekozen.map((s) => cache[s.id].maten[sleutel]).sort((a, b) => a - b);
@@ -324,12 +284,10 @@ function kenmerken(gekozen, cache) {
   };
 }
 
-// Gelijkende schilderijen: de MobileNet-vectoren hebben lengte 1, dus een matMul geeft
-// meteen de cosinus-gelijkenis tussen alle paren.
 function gelijkende(gekozen, cache) {
   return tf.tidy(() => {
     const v = tf.tensor2d(gekozen.map((s) => cache[s.id].vector));
-    const sim = tf.sub(tf.matMul(v, v, false, true), tf.mul(tf.eye(gekozen.length), 10)); // zichzelf niet meetellen
+    const sim = tf.sub(tf.matMul(v, v, false, true), tf.mul(tf.eye(gekozen.length), 10));
     return tf.topk(sim, 4).indices.arraySync().map((rij) => rij.map((j) => gekozen[j].id));
   });
 }
@@ -343,8 +301,6 @@ async function main() {
   kandidaten.sort((a, b) => a.rang - b.rang);
   const cache = await analyseer(kandidaten);
 
-  // Op een paar bekende schilderijen vindt MoveNet niemand. Daar zijn de figuren met de hand aangeduid
-  // (data/handmatig.json). Ze krijgen handmatig: true, zodat de site dat ook toont.
   const handmatig = JSON.parse(await readFile(HANDMATIG, 'utf8')).schilderijen;
   for (const [id, { figuren }] of Object.entries(handmatig)) {
     if (!cache[id] || cache[id].fout) continue;
@@ -354,7 +310,6 @@ async function main() {
   const woorden = kenmerken(gekozen, cache);
   const lijktOp = gelijkende(gekozen, cache);
 
-  // Afbeeldingen van schilderijen die niet meer gekozen zijn, weghalen.
   await mkdir(BEELDEN, { recursive: true });
   const ids = new Set(gekozen.map((s) => s.id));
   for (const bestand of await readdir(BEELDEN)) {

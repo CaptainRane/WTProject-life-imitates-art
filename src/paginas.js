@@ -1,6 +1,3 @@
-// HTML voor de pagina's die de server zelf maakt: een bewaarde pose, de lijst met poses en het webmentionlogboek.
-// De pagina's gebruiken microformats2 (h-entry, h-feed, h-card), zodat andere sites ze kunnen lezen.
-
 import { SKELET, MIN_SCORE, houdingNaam, naarPixels } from '../public/js/pose.js';
 import { KLEUREN } from '../public/js/teken.js';
 import { poseJsonLd, jsonLdScript } from '../public/js/linked-data.js';
@@ -42,10 +39,7 @@ ${inhoud}
 `;
 }
 
-// Stokfiguurtjes als SVG. Over een beeld: viewBox 0..1000 in beide richtingen en preserveAspectRatio="none",
-// zodat de punten (fracties) altijd precies op het beeld vallen. Zonder beeld (verhouding = breedte / hoogte):
-// de echte verhouding, zodat het figuurtje niet uitrekt. non-scaling-stroke houdt de lijnen even dik.
-export function figurenSvg(figuren, verhouding = null) {
+function figurenSvg(figuren, verhouding = null) {
   const b = verhouding ? 1000 * verhouding : 1000;
   const r = (v) => Math.round(v * 10) / 10;
   let svg = `<svg class="figuren" viewBox="0 0 ${r(b)} 1000" preserveAspectRatio="${verhouding ? 'xMidYMid meet' : 'none'}" aria-hidden="true">`;
@@ -62,7 +56,7 @@ export function figurenSvg(figuren, verhouding = null) {
 export const poseTitel = (pose, s) => `${pose.naam || 'Een bezoeker'} als ${s.titel}`;
 export const houdingenVan = (pose) => [...new Set(pose.personen.map((kp) => houdingNaam(naarPixels(kp, pose.verhouding * 1000, 1000))))];
 export const aantalPersonen = (pose) => (pose.personen.length === 1 ? 'een persoon' : `${pose.personen.length} personen`);
-export const RSS_LINK = '<link rel="alternate" type="application/rss+xml" title="Bewaarde poses · Life Imitates Art" href="/rss.xml">';
+const RSS_LINK = '<link rel="alternate" type="application/rss+xml" title="Bewaarde poses · Life Imitates Art" href="/rss.xml">';
 
 function beelden(pose, s) {
   const personen = pose.personen.map((punten, i) => ({ punten, kleur: KLEUREN[i % KLEUREN.length] }));

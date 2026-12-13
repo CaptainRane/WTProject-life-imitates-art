@@ -1,12 +1,3 @@
-// De routes van het ActivityPub-account @museum@<domein>, en het delen van poses met de volgers.
-//
-//   GET  /.well-known/webfinger    zo vindt Mastodon het account
-//   GET  /ap/museum                het account (actor) met de publieke sleutel
-//   POST /ap/museum/inbox          Follow, Undo, Like, Announce, Create (antwoorden), Update, Delete
-//   GET  /ap/museum/outbox         de gedeelde poses
-//   GET  /ap/museum/followers      hoeveel volgers (zonder lijst: wie volgt, blijft privé)
-//   GET  /ap/notes/<id>            een gedeelde pose als Note
-
 import express from 'express';
 import { randomUUID } from 'node:crypto';
 import { lijst, wijzig } from './opslag.js';
@@ -19,7 +10,7 @@ import {
 } from './activitypub.js';
 
 const JSON_TYPE = `${AP_TYPE}; charset=utf-8`;
-const MAX_DELEN_PER_UUR = 20; // zodat het account nooit de tijdlijn van de volgers vult
+const MAX_DELEN_PER_UUR = 20;
 const MAX_REACTIES = 200;
 
 const idVan = (x) => (typeof x === 'string' ? x : x?.id);
@@ -93,7 +84,7 @@ export function maakFediverse({ schilderijen, basis, eigenHost }) {
     const nu = new Date().toISOString();
     await wijzig('vermeldingen.json', (items) => {
       const i = items.findIndex((v) => v.pose === reactie.pose && v.bron === reactie.bron);
-      if (i >= 0 && items[i].van !== reactie.van) return; // alleen de maker mag zijn reactie aanpassen
+      if (i >= 0 && items[i].van !== reactie.van) return;
       const nieuw = { titel: '', inhoud: '', ...reactie, via: 'fediverse', ontvangen: i >= 0 ? items[i].ontvangen : nu, bijgewerkt: nu };
       if (i >= 0) items[i] = nieuw;
       else if (items.filter((v) => v.pose === reactie.pose).length < MAX_REACTIES) items.push(nieuw);
@@ -107,7 +98,6 @@ export function maakFediverse({ schilderijen, basis, eigenHost }) {
   async function verwerk(act, b) {
     const a = adressen(b);
     const van = idVan(act.actor);
-    // Gaat het over een pose van ons? Dan het id van die pose.
     const poseVan = (url) => (typeof url === 'string' && url.startsWith(b) ? url.match(/\/(?:ap\/notes|pose)\/([A-Za-z0-9_-]{8})$/)?.[1] : null);
     let bericht = `${act.type} genegeerd`;
 
@@ -178,7 +168,6 @@ export function maakFediverse({ schilderijen, basis, eigenHost }) {
     try {
       ondertekenaar = await controleerHandtekening(req, b);
     } catch (err) {
-      // Een verwijderd account stuurt een Delete die niet meer te controleren is: rustig negeren.
       if (act?.type === 'Delete' && idVan(act.actor) === idVan(act.object)) return res.status(202).end();
       await log({ richting: 'in', soort: act?.type, van: idVan(act?.actor), ok: false, bericht: `Geweigerd: ${err.message}` });
       return res.status(401).type('text').send(`Geweigerd: ${err.message}`);

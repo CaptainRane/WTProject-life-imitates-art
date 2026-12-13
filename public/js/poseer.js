@@ -1,6 +1,3 @@
-// De posepagina: camera, foto of schilderij -> MoveNet -> personen tellen en houdingen benoemen
-// -> vergelijken met alle figuren -> het best passende schilderij tonen.
-
 import { laadSchilderijen, beeld, onderschrift } from './data.js';
 import { naarLijst, houdingNaam, houdingNamen, middenX, naarPixels } from './pose.js';
 import { Vergelijker } from './match.js';
@@ -12,20 +9,18 @@ const tf = window.tf;
 const $ = (id) => document.getElementById(id);
 
 let detector, vergelijker, schilderijen;
-let bron = null; // 'camera', 'foto' of 'schilderij'
-let zonder = null; // bij een schilderij: dat schilderij zelf niet als antwoord geven
+let bron = null;
+let zonder = null;
 let vast = false;
-let huidige = null; // het getoonde resultaat
-let laatste = null; // de personen van de laatste frame
-let vastgezet = null; // wat er te zien was toen je op Houd vast klikte
-const gemiddelde = new Map(); // afgevlakte score per schilderij, zodat het beeld niet flikkert
-// De pixelversie (p5.js). Laadt p5 niet, dan werkt de rest gewoon zonder.
+let huidige = null;
+let laatste = null;
+let vastgezet = null;
+const gemiddelde = new Map();
 const pixelDoek = window.p5 ? maakPixelDoek($('match-beeld').parentElement) : null;
 
 // --- Opstarten ---------------------------------------------------------------------------------
 
-// MoveNet en de schilderijen laden apart: lukt het ene niet, dan werkt het andere toch.
-let klaar; // belofte die afloopt als MoveNet geladen is
+let klaar;
 
 async function start() {
   klaar = laadMoveNet();
@@ -64,7 +59,6 @@ async function laadData() {
   $('m-figuren').textContent = `${vergelijker.aantalFiguren} in ${schilderijen.length} schilderijen`;
 }
 
-// Een knop die op MoveNet moet wachten, zegt dat ook.
 async function wachtOpMoveNet() {
   if (detector) return true;
   $('status').textContent = 'Even geduld, MoveNet laadt nog…';
@@ -168,16 +162,13 @@ async function analyseer(bronBeeld, breedte, hoogte) {
     return;
   }
   const t1 = performance.now();
-  if (bron !== bronBijStart) return; // intussen een andere bron gekozen
+  if (bron !== bronBijStart) return;
 
   const camera = bron === 'camera';
-  // Alleen mensen waarvan de schouders te zien zijn, gesorteerd zoals jij ze ziet (van links naar rechts).
   let personen = poses.map(naarLijst)
     .filter((kp) => houdingNamen(kp).length > 0)
     .sort((a, b) => (camera ? middenX(b) - middenX(a) : middenX(a) - middenX(b)));
 
-  // Vindt MoveNet live niemand op een schilderij, gebruik dan de figuren uit de analyse
-  // (zoekt met meer uitsneden, of met de hand aangeduid).
   const uitAnalyse = bron === 'schilderij' && !personen.length;
   if (uitAnalyse) {
     const s = schilderijen.find((x) => x.id === zonder);
@@ -207,7 +198,6 @@ async function analyseer(bronBeeld, breedte, hoogte) {
   $('m-vergelijk').textContent = `${(t2 - t1).toFixed(1)} ms`;
 }
 
-// Bij de camera: een schilderij moet een paar frames de beste zijn voor het in beeld komt.
 function kiesBeste(uitslag, afvlakken) {
   if (!afvlakken) return { ...uitslag[0], ook: uitslag.slice(1, 5) };
   for (const u of uitslag) {
@@ -221,7 +211,6 @@ function kiesBeste(uitslag, afvlakken) {
 // --- Tekenen en tonen ----------------------------------------------------------------------------
 
 function tekenPersonen(personen, breedte, hoogte, camera) {
-  // Het kader krijgt de verhouding van het beeld, zodat de figuurtjes precies op de mensen vallen.
   $('beeld').style.aspectRatio = `${breedte} / ${hoogte}`;
   $('beeld').style.width = `min(100%, calc(72vh * ${(breedte / hoogte).toFixed(3)}))`;
   const ctx = maakKlaar($('laag'), breedte, hoogte);
@@ -256,19 +245,18 @@ function toonPersonen(personen) {
   }));
 }
 
-// Hoofd en handen van elke persoon, overgezet op de figuur die bij die persoon hoort.
 function plekkenVan(koppels, s, img) {
   if (!laatste || !img.naturalWidth) return [];
   const { personen, breedte, camera } = laatste;
   return koppels.flatMap((k, i) => {
     if (!k || !personen[i]) return [];
-    const jij = camera ? personen[i].map(([x, y, sc]) => [breedte - x, y, sc]) : personen[i]; // zoals je jezelf ziet
+    const jij = camera ? personen[i].map(([x, y, sc]) => [breedte - x, y, sc]) : personen[i];
     return scherpePlekken(jij, naarPixels(s.figuren[k.figuur].punten, img.naturalWidth, img.naturalHeight));
   });
 }
 
 let getoond = null;
-let getekend = null; // het schilderij dat de pixelversie nu heeft
+let getekend = null;
 function toonSchilderij({ schilderij: s, score, koppels, ook }) {
   const img = $('match-beeld');
   if (getoond !== s.id) {
@@ -282,7 +270,7 @@ function toonSchilderij({ schilderij: s, score, koppels, ook }) {
     $('match-link').href = `zoeken.html?id=${s.id}`;
     $('match-link').hidden = false;
     $('lijst').classList.remove('nieuw');
-    void $('lijst').offsetWidth; // animatie opnieuw starten
+    void $('lijst').offsetWidth;
     $('lijst').classList.add('nieuw');
   }
   $('match-score').textContent = `${Math.round(score * 100)}%`;
@@ -361,13 +349,11 @@ $('vast').onclick = (e) => {
 
 // --- Bewaren -------------------------------------------------------------------------------------
 
-// Onthoud wat er nu te zien is: de personen, het schilderij en (voor als je dat wilt) het camerabeeld.
 function zetVast() {
   vastgezet = null;
   $('bewaar').hidden = true;
   if (!laatste?.personen.length || !huidige) return;
   const { personen, breedte, hoogte, camera, beeld: bronBeeld } = laatste;
-  // Punten als fractie van het beeld, gespiegeld zoals je jezelf zag.
   const punten = personen.map((kp) => kp.map(([x, y, s]) => [camera ? 1 - x / breedte : x / breedte, y / hoogte, s]));
 
   let fotoCanvas = null;
@@ -400,7 +386,6 @@ function zetVast() {
   form.hidden = false;
 }
 
-// De naam van ons fediverse-account (@museum@<domein>) in het formulier zetten.
 fetch('/api/fediverse').then((r) => r.json()).then(({ account }) => {
   $('fediverse-account').textContent = account;
 }).catch(() => {});

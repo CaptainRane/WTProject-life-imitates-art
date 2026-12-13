@@ -1,14 +1,9 @@
-// Linked Data: schilderijen en poses als JSON-LD (schema.org), en live SPARQL-query's naar Wikidata.
-// Dit bestand werkt in de browser (zoekpagina) en in Node (server en tests): geen DOM nodig.
-
-export const WIKIDATA_SPARQL = 'https://query.wikidata.org/sparql';
-export const isQid = (id) => /^Q\d{1,12}$/.test(id);
-export const entiteit = (id) => `http://www.wikidata.org/entity/${id}`;
+const WIKIDATA_SPARQL = 'https://query.wikidata.org/sparql';
+const isQid = (id) => /^Q\d{1,12}$/.test(id);
+const entiteit = (id) => `http://www.wikidata.org/entity/${id}`;
 
 // --- JSON-LD ---------------------------------------------------------------------------------------
 
-// Een schilderij als schema.org VisualArtwork. Het @id is de Wikidata-entiteit: zo zeggen we "dit gaat over
-// dat ene echte schilderij", en kan iedereen de gegevens koppelen aan alle andere Linked Data over het werk.
 export function schilderijJsonLd(s, site) {
   const houdingen = [...new Set(s.figuren.flatMap((f) => f.houdingen))];
   const voorwerpen = [...new Set(s.voorwerpen.map((v) => v.naam))];
@@ -28,7 +23,6 @@ export function schilderijJsonLd(s, site) {
     image: `${site}/schilderijen/${s.id}.webp`,
     about: s.afgebeeld.map((name) => ({ '@type': 'Thing', name })),
     keywords: [...houdingen, ...voorwerpen, ...s.kleuren.map((k) => k.naam)],
-    // Wat TensorFlow.js zelf zag, als eigenschappen met een waarde.
     additionalProperty: [
       { '@type': 'PropertyValue', name: 'aantal personen', value: s.personen, measurementTechnique: 'MoveNet MultiPose' },
       ...s.figuren.map((f, i) => ({ '@type': 'PropertyValue', name: `houding figuur ${i + 1}`, value: f.houdingen.join(', ') || 'onduidelijk',
@@ -39,8 +33,6 @@ export function schilderijJsonLd(s, site) {
   };
 }
 
-// Een bewaarde pose als schema.org CreativeWork, gebaseerd op (isBasedOn) het schilderij.
-// Likes, boosts en reacties (webmention en fediverse) worden tellers (InteractionCounter).
 export function poseJsonLd({ pose, schilderij: s, site, houdingen, reacties = [] }) {
   const url = `${site}/pose/${pose.id}`;
   const tel = (soorten) => reacties.filter((r) => soorten.includes(r.soort)).length;
@@ -66,13 +58,11 @@ export function poseJsonLd({ pose, schilderij: s, site, houdingen, reacties = []
   };
 }
 
-// JSON-LD veilig in een <script>-blok zetten: "</script>" in een titel mag het blok niet afsluiten.
+// "</script>" in een titel mag het JSON-LD-blok niet afsluiten.
 export const jsonLdScript = (data) => `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
 
 // --- SPARQL ---------------------------------------------------------------------------------------
 
-// Ander werk van dezelfde schilder, de bekendste eerst (meeste Wikipedia-artikels).
-// "anoniem" (Q4233718) slaan we over, anders krijg je duizenden werken van onbekende makers.
 export function queryZelfdeMaker(id) {
   if (!isQid(id)) throw new Error('Geen geldig Wikidata-id.');
   return `SELECT ?werk ?werkLabel (SAMPLE(?b) AS ?beeld) (MIN(YEAR(?datum)) AS ?jaar) (MAX(?links) AS ?bekend) WHERE {
@@ -91,7 +81,6 @@ ORDER BY DESC(?bekend)
 LIMIT 8`;
 }
 
-// Wat Wikidata nog meer weet over het schilderij: datum, materiaal, collectie, plaats, stroming, afgebeeld.
 export function queryFeiten(id) {
   if (!isQid(id)) throw new Error('Geen geldig Wikidata-id.');
   return `SELECT ?eigenschap ?eigenschapLabel (GROUP_CONCAT(DISTINCT ?tekst; separator=", ") AS ?waarden) WHERE {
@@ -106,7 +95,6 @@ export function queryFeiten(id) {
 GROUP BY ?eigenschap ?eigenschapLabel`;
 }
 
-// Een query uitvoeren op de Wikidata Query Service. Geeft de rijen terug als { naam: waarde }.
 export async function vraagWikidata(query, { signal } = {}) {
   const url = `${WIKIDATA_SPARQL}?format=json&query=${encodeURIComponent(query)}`;
   const res = await fetch(url, { headers: { Accept: 'application/sparql-results+json' }, signal });
@@ -115,7 +103,6 @@ export async function vraagWikidata(query, { signal } = {}) {
   return data.results.bindings.map((rij) => Object.fromEntries(Object.entries(rij).map(([k, v]) => [k, v.value])));
 }
 
-// Een Commons-afbeelding uit Wikidata (P18) als kleine versie.
 export const klein = (beeld, breedte = 240) => `${beeld.replace(/^http:/, 'https:')}?width=${breedte}`;
-export const qidUit = (uri) => uri.match(/entity\/(Q\d+)$/)?.[1] ?? null;
+export const qidUit = (uri) => uri.match(/entity\/([PQ]\d+)$/)?.[1] ?? null;
 export const queryServiceLink = (query) => `https://query.wikidata.org/#${encodeURIComponent(query)}`;

@@ -50,7 +50,7 @@ test('filters', () => {
 });
 
 test('een kleur onder 8% telt niet als tag', () => {
-  assert.deepEqual(zoek(index, 'geel').map((u) => u.s.id), ['Q1']); // precies 10%
+  assert.deepEqual(zoek(index, 'geel').map((u) => u.s.id), ['Q1']);
   assert.ok(zoek(index, 'geel')[0].treffers.has('geel'));
 });
 

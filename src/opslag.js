@@ -1,4 +1,3 @@
-// Bewaren in gewone JSON-bestanden in de map opslag/ (of de map in OPSLAG). Er is geen database nodig.
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -23,8 +22,6 @@ async function lees(naam) {
 
 export const lijst = (naam) => lees(naam);
 
-// Wijzigingen gebeuren een voor een. Eerst naar een tijdelijk bestand en dan hernoemen:
-// zo staat er nooit een half geschreven bestand als de server midden in het schrijven stopt.
 export function wijzig(naam, functie) {
   const klaar = rij.then(async () => {
     const items = await lees(naam);

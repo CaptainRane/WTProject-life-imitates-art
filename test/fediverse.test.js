@@ -1,6 +1,3 @@
-// Het ActivityPub-account met een nagemaakte fediverse-gebruiker "alice" op een eigen server.
-// Alice volgt het museum, krijgt een ondertekende Create bij een nieuwe pose, geeft een like en een antwoord,
-// en krijgt een Delete als de pose verwijderd wordt. Elke handtekening wordt echt gecontroleerd.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -17,9 +14,8 @@ const AP = 'application/activity+json';
 let server, map, nep, ALICE, ALICE_HOST;
 
 const sleutel = generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
-const inbox = []; // wat alice ontving
+const inbox = [];
 
-// Controleer een handtekening van het museum, zoals Mastodon dat doet.
 async function handtekeningKlopt(req, body) {
   const delen = Object.fromEntries([...req.headers.signature.matchAll(/(\w+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
   const actor = await (await fetch(delen.keyId, { headers: { accept: AP } })).json();
@@ -61,7 +57,6 @@ function startAlice() {
   }));
 }
 
-// Alice stuurt een ondertekend bericht naar de inbox van het museum.
 function alsAlice(act, { digestFout = false } = {}) {
   const body = JSON.stringify({ '@context': 'https://www.w3.org/ns/activitystreams', actor: ALICE, ...act });
   const koppen = {
@@ -133,14 +128,12 @@ test('inbox weigert berichten zonder geldige handtekening', async () => {
 });
 
 test('volgen, pose delen met tag, like, antwoord en verwijderen', async () => {
-  // Follow -> ondertekende Accept bij alice
   assert.equal((await alsAlice({ type: 'Follow', id: `${ALICE}#f1`, object: MUSEUM })).status, 202);
   const accept = await wachtOp(() => inbox.find((b) => b.act.type === 'Accept'));
   assert.ok(accept.ondertekend, 'Accept is correct ondertekend');
   assert.equal(accept.act.object.id, `${ALICE}#f1`);
   assert.equal((await (await fetch(`${MUSEUM}/followers`, { headers: { accept: AP } })).json()).totalItems, 1);
 
-  // Nieuwe pose met tag -> Create bij alice, zonder de naam
   const niet = await bewaar({ naam: 'Stil', fediverse: false });
   const pose = await bewaar({ naam: 'Geheime Naam', tag: `@alice@${new URL(ALICE_HOST).host}` });
   assert.equal(pose.fediverse, true);
@@ -157,12 +150,10 @@ test('volgen, pose delen met tag, like, antwoord en verwijderen', async () => {
   assert.equal(inbox.filter((b) => b.act.type === 'Create').length, 1, 'een keer, ook al is alice volger en getagd');
   assert.ok(!inbox.some((b) => JSON.stringify(b.act).includes(niet.url)), 'zonder vinkje niet gedeeld');
 
-  // De Note is op te vragen, en staat in de outbox
   assert.equal((await (await fetch(note.id, { headers: { accept: AP } })).json()).id, note.id);
   const outbox = await (await fetch(`${MUSEUM}/outbox`, { headers: { accept: AP } })).json();
   assert.equal(outbox.orderedItems[0].object.id, note.id);
 
-  // Like en antwoord van alice verschijnen onder de pose
   assert.equal((await alsAlice({ type: 'Like', id: `${ALICE}#like1`, object: note.id })).status, 202);
   assert.equal((await alsAlice({ type: 'Create', id: `${ALICE}/statuses/1/activity`, object: {
     id: `${ALICE}/statuses/1`, type: 'Note', attributedTo: ALICE, inReplyTo: note.id, url: `${ALICE_HOST}/@alice/1`,
@@ -176,18 +167,15 @@ test('volgen, pose delen met tag, like, antwoord en verwijderen', async () => {
   assert.match(pagina, /via de fediverse/);
   assert.doesNotMatch(pagina, /<b>mooie<\/b>/, 'HTML van buiten wordt gewone tekst');
 
-  // Antwoord verwijderd -> weg van de pagina
   await alsAlice({ type: 'Delete', id: `${ALICE}/statuses/1#delete`, object: { id: `${ALICE}/statuses/1`, type: 'Tombstone' } });
   await wachtOp(async () => !(await (await fetch(pose.url)).text()).includes('mooie houding'));
 
-  // Pose verwijderen -> Delete bij alice, Note geeft 410
   await fetch(`${pose.url}/beheer`, { method: 'POST', redirect: 'manual', body: new URLSearchParams({ pose: 'weg', wachtwoord: 'test-wachtwoord' }) });
   const del = await wachtOp(() => inbox.find((b) => b.act.type === 'Delete'));
   assert.ok(del.ondertekend);
   assert.equal(del.act.object.id, note.id);
   assert.equal((await fetch(note.id, { headers: { accept: AP } })).status, 410);
 
-  // Ontvolgen
   await alsAlice({ type: 'Undo', id: `${ALICE}#undo1`, object: { type: 'Follow', id: `${ALICE}#f1`, actor: ALICE, object: MUSEUM } });
   await wachtOp(async () => (await (await fetch(`${MUSEUM}/followers`, { headers: { accept: AP } })).json()).totalItems === 0);
 

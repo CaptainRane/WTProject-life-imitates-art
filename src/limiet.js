@@ -1,4 +1,3 @@
-// Hoe vaak mag een bezoeker iets doen? We onthouden het per IP-adres, alleen in het geheugen.
 export function limiet({ aantal, minuten }) {
   const keren = new Map();
   const venster = minuten * 60_000;

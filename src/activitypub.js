@@ -1,7 +1,3 @@
-// ActivityPub (W3C): de site is zelf een account op de fediverse, @museum@<domein>.
-// Mastodon en andere servers vinden het via WebFinger, volgen het via de inbox en krijgen nieuwe poses
-// als ondertekende Create-berichten. Hier staat het protocol; de routes staan in fediverse.js.
-
 import { generateKeyPairSync, createSign, createVerify, createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -17,11 +13,10 @@ export const PUBLIEK = `${AS}#Public`;
 export const AP_TYPE = 'application/activity+json';
 const AP_ACCEPT = `${AP_TYPE}, application/ld+json; profile="${AS}"`;
 const AGENT = 'LifeImitatesArt-ActivityPub/1.0';
-const MAX_KLOKVERSCHIL = 12 * 3600_000; // een handtekening mag hoogstens 12 uur oud zijn
+const MAX_KLOKVERSCHIL = 12 * 3600_000;
 
 export class Geweigerd extends Error {}
 
-// Alle adressen van het account, op basis van het publieke adres van de site.
 export const adressen = (basis) => {
   const actor = `${basis}/ap/${NAAM}`;
   return {
@@ -35,8 +30,6 @@ export const adressen = (basis) => {
 };
 
 // --- Sleutels ------------------------------------------------------------------------------------
-// Een RSA-sleutelpaar, een keer gemaakt en bewaard in de opslag (die niet in Git staat).
-// Online kan het ook uit de omgevingsvariabele AP_SLEUTELS komen (de inhoud van ap-sleutels.json).
 
 let sleutels = null;
 export async function laadSleutels() {
@@ -66,7 +59,6 @@ function tekenTekst(lijst, { methode, pad, kop }) {
   return lijst.map((h) => (h === '(request-target)' ? `(request-target): ${methode.toLowerCase()} ${pad}` : `${h}: ${kop(h)}`)).join('\n');
 }
 
-// Een ondertekend verzoek: GET om een actor op te halen, POST om iets in een inbox te leggen.
 export async function ondertekend(url, { basis, methode = 'GET', body } = {}) {
   const { prive } = await laadSleutels();
   const doel = new URL(url);
@@ -79,7 +71,7 @@ export async function ondertekend(url, { basis, methode = 'GET', body } = {}) {
   }
   const tekst = tekenTekst(lijst, { methode, pad: doel.pathname + doel.search, kop: (h) => koppen[h] });
   const handtekening = createSign('sha256').update(tekst).sign(prive, 'base64');
-  const { host, ...rest } = koppen; // de Host-header zet fetch zelf, met dezelfde waarde
+  const { host, ...rest } = koppen;
   return veiligOphalen(url, {
     method: methode,
     body,
@@ -101,7 +93,6 @@ async function haalJson(url, basis) {
   return JSON.parse(await leesTekst(res, 300_000));
 }
 
-// Actors en sleutels onthouden we een uur, zodat niet elk bericht een extra verzoek kost.
 const actors = new Map();
 export async function haalActor(url, basis) {
   const bewaard = actors.get(url);
@@ -112,7 +103,6 @@ export async function haalActor(url, basis) {
   return actor;
 }
 
-// Controleer de handtekening van een binnenkomend bericht. Geeft de actor terug die ondertekende.
 export async function controleerHandtekening(req, basis) {
   const kop = req.get('signature');
   if (!kop) throw new Geweigerd('Geen handtekening.');
@@ -146,7 +136,7 @@ export function actorJson(basis) {
   return laadSleutels().then(({ publiek }) => ({
     '@context': [AS, 'https://w3id.org/security/v1'],
     id: a.actor,
-    type: 'Service', // zo toont Mastodon het als bot
+    type: 'Service',
     preferredUsername: NAAM,
     name: 'Life Imitates Art',
     summary: '<p>Bezoekers nemen een houding aan voor hun webcam en TensorFlow.js zoekt het schilderij waarin iemand net zo staat. Elke bewaarde pose verschijnt hier.</p>',
@@ -162,7 +152,7 @@ export function actorJson(basis) {
   }));
 }
 
-// Een pose als Note. Nooit het camerabeeld of de naam die de bezoeker invulde.
+// Nooit het camerabeeld of de naam die de bezoeker invulde.
 export function noteJson({ pose, schilderij: s, basis, houdingen }) {
   const a = adressen(basis);
   const poseUrl = `${basis}/pose/${pose.id}`;
@@ -206,7 +196,6 @@ export const createJson = (note) => ({
 
 // --- Iemand op de fediverse vinden: @jij@server -> actor ----------------------------------------
 
-
 export async function zoekAccount(handle, basis) {
   const m = String(handle).trim().match(HANDLE);
   if (!m) throw new Geweigerd('Schrijf het als @naam@server.');
@@ -229,7 +218,6 @@ export async function zoekAccount(handle, basis) {
 
 // --- Versturen -----------------------------------------------------------------------------------
 
-// Een activiteit in een reeks inboxen leggen. Elke inbox krijgt een eigen ondertekend verzoek.
 export async function bezorg(activiteit, inboxen, basis) {
   const body = JSON.stringify(activiteit);
   const uit = [];
@@ -245,7 +233,6 @@ export async function bezorg(activiteit, inboxen, basis) {
   return uit;
 }
 
-// HTML van een antwoord omzetten naar gewone tekst, om te tonen onder een pose.
 export const alsTekst = (html) => cheerio.load(`<div>${String(html ?? '').replace(/<br\s*\/?>/gi, '\n')}</div>`)('div').first().text().replace(/\s+/g, ' ').trim();
 
 export const handleVan = (actor) => {

@@ -1,17 +1,14 @@
-// Zoeken in de tags van de schilderijen. Geen TensorFlow.js nodig, dus ook te testen in Node.
-
-export const normaliseer = (t) => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const normaliseer = (t) => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 const STOPWOORDEN = new Set(['de', 'het', 'een', 'en', 'met', 'van', 'in', 'op', 'of', 'die', 'dat', 'er', 'te',
   'aan', 'bij', 'naar', 'voor', 'zijn', 'the', 'a', 'and', 'with']);
 
-// Hoe zwaar een treffer weegt, per soort tag.
-export const GEWICHT = {
+const GEWICHT = {
   titel: 5, maker: 4, afgebeeld: 3, voorwerp: 3, houding: 3, personen: 3,
   kleur: 2, kenmerk: 2, stroming: 2, genre: 2, tijd: 2, collectie: 1, beschrijving: 1,
 };
 
-export const MIN_KLEUR = 0.08; // een kleur telt pas mee als ze minstens 8% van het doek bedekt
+export const MIN_KLEUR = 0.08;
 
 export function kleurAandelen(s) {
   const aandeel = {};
@@ -32,7 +29,6 @@ export function personenTags(n) {
   return tags;
 }
 
-// Alle tags van een schilderij, met hun soort.
 export function tags(s) {
   const lijst = [];
   const voeg = (soort, waarden) => {
@@ -65,10 +61,9 @@ export function woordenUit(vraag) {
   return normaliseer(vraag).split(/[^a-z0-9]+/).filter((w) => w && !STOPWOORDEN.has(w));
 }
 
-// "paarden" vindt "paard", "honden" vindt "hond", "rood" vindt "roodborstje".
 function past(woord, zoek) {
   if (woord === zoek) return true;
-  if (/^\d+$/.test(zoek)) return false; // getallen moeten precies kloppen
+  if (/^\d+$/.test(zoek)) return false;
   if (zoek.length >= 3 && woord.startsWith(zoek)) return true;
   for (const einde of ['en', 's', 'e']) {
     const stam = zoek.endsWith(einde) ? zoek.slice(0, -einde.length) : null;
@@ -77,8 +72,7 @@ function past(woord, zoek) {
   return false;
 }
 
-// Filters: { personen: '1' | '2' | '3-5' | '6+', houding, kleur, kenmerk }
-export function voldoet(s, filters = {}) {
+function voldoet(s, filters = {}) {
   const n = s.personen;
   if (filters.personen === '1' && n !== 1) return false;
   if (filters.personen === '2' && n !== 2) return false;
@@ -90,8 +84,6 @@ export function voldoet(s, filters = {}) {
   return true;
 }
 
-// Elk zoekwoord moet ergens passen. Hoe belangrijker de tag, hoe hoger de score.
-// Geeft [{ s, score, treffers }] terug, treffers = de tags die gevonden werden.
 export function zoek(index, vraag, filters = {}) {
   const woorden = woordenUit(vraag);
   const uitslag = [];
@@ -114,7 +106,6 @@ export function zoek(index, vraag, filters = {}) {
       score += beste;
     }
     if (!alles) continue;
-    // Bij gelijke score komen de bekendste schilderijen eerst.
     uitslag.push({ s, score: score + Math.min(1, s.wikipediaArtikels / 200), treffers });
   }
   return uitslag.sort((a, b) => b.score - a.score);

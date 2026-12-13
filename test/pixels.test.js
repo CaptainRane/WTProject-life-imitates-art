@@ -15,7 +15,6 @@ test('hoe beter de score, hoe kleiner de pixels', () => {
   }
 });
 
-// Een beeld van 4 x 2: links rood, rechts blauw, onderaan helemaal wit.
 const B = 4, H = 2;
 const pixels = new Uint8ClampedArray(B * H * 4);
 for (let y = 0; y < H; y++) {
@@ -59,22 +58,20 @@ test('bij een scherpe plek worden blokken fijner', () => {
 test('je hoofd en handen worden overgezet op de figuur in het schilderij', () => {
   const punt = (x, y) => [x, y, 0.9];
   const jij = Array.from({ length: 17 }, () => punt(150, 150));
-  jij[0] = punt(150, 100); // neus bovenaan
-  jij[9] = punt(100, 200); // linkerpols
-  jij[10] = punt(200, 150); // rechterpols
-  jij[15] = punt(120, 300); // enkels onderaan
+  jij[0] = punt(150, 100);
+  jij[9] = punt(100, 200);
+  jij[10] = punt(200, 150);
+  jij[15] = punt(120, 300);
   jij[16] = punt(180, 300);
-  // De figuur: hetzelfde, maar 2x zo groot en verschoven naar (1000, 1000).
   const figuur = jij.map(([x, y, s]) => [1000 + (x - 100) * 2, 1000 + (y - 100) * 2, s]);
   const plekken = scherpePlekken(jij, figuur);
   assert.deepEqual(plekken, [[1100, 1000], [1000, 1200], [1200, 1100]]);
 
-  // Dezelfde figuur in spiegelbeeld: je linkerhand komt dan bij zijn rechterhand terecht.
   const spiegel = figuur.map(([x, y, s]) => [2200 - x, y, s]);
   [spiegel[9], spiegel[10]] = [spiegel[10], spiegel[9]];
   assert.deepEqual(scherpePlekken(jij, spiegel), [[1100, 1000], [1200, 1200], [1000, 1100]]);
 
-  jij[10] = [0, 0, 0.1]; // rechterpols niet gezien
+  jij[10] = [0, 0, 0.1];
   assert.equal(scherpePlekken(jij, figuur).length, 2);
   assert.deepEqual(scherpePlekken(jij.map(([x, y]) => [x, y, 0]), figuur), [], 'niemand gezien');
 });

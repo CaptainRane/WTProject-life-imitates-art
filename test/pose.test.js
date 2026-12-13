@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PUNTEN, houdingNamen, houdingNaam, houdingNaarGetallen, spiegelGetallen, gelijkenis } from '../public/js/pose.js';
 
-// Verzonnen houdingen op een beeld van 640 x 480, zoals in de workshop (y gaat naar beneden).
 const LIJF = {
   nose: [320, 140], left_eye: [335, 128], right_eye: [305, 128], left_ear: [350, 135], right_ear: [290, 135],
   left_shoulder: [380, 210], right_shoulder: [260, 210], left_hip: [360, 360], right_hip: [280, 360],
@@ -38,7 +37,6 @@ test('zonder heupen is het een bovenlijf, zonder schouders weten we niets', () =
 });
 
 test('liggend en zittend', () => {
-  // Hetzelfde lijf, 90 graden gedraaid.
   const liggend = OMLAAG.map(([x, y, s]) => [y + 100, 640 - x, s]);
   assert.equal(houdingNaam(liggend), 'liggend');
   const zittend = maak({ ...LIJF, ...L_OMLAAG, ...R_OMLAAG, left_knee: [450, 370], right_knee: [370, 370], left_ankle: [455, 460], right_ankle: [375, 460] });

@@ -1,11 +1,7 @@
-// Een bewaarde pose controleren voor ze in de opslag komt. Alles wat een bezoeker stuurt is verdacht:
-// getallen worden begrensd, tekst ingekort en een foto moet echt een kleine JPEG zijn.
-
 import { geldigeUrl } from './webmention.js';
 
-export const MAX_FOTO = 700 * 1024; // bytes
+const MAX_FOTO = 700 * 1024;
 
-// Een fediverse-account: @naam@server (lokaal testen mag met een poort, zoals @alice@localhost:4000).
 export const HANDLE = /^@?([A-Za-z0-9_.-]{1,64})@([A-Za-z0-9.-]{1,200}(?::\d{1,5})?)$/;
 
 const rond = (v) => Math.round(v * 1000) / 1000;
@@ -28,7 +24,6 @@ export function keurPoseGoed(invoer, schilderijen) {
     });
   });
 
-  // koppels[i] = welke figuur op het schilderij bij persoon i hoort (of null).
   const koppels = personen.map((_, i) => {
     const k = Array.isArray(invoer.koppels) ? invoer.koppels[i] : null;
     if (!k || !Number.isInteger(k.figuur) || k.figuur < 0 || k.figuur >= s.figuren.length) return null;
@@ -67,7 +62,7 @@ export function keurPoseGoed(invoer, schilderijen) {
     naam,
     link,
     foto,
-    fediverse: invoer.fediverse !== false, // standaard delen, tenzij de bezoeker het vinkje uitzet
+    fediverse: invoer.fediverse !== false,
     tag,
   };
 }

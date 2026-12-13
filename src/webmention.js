@@ -1,13 +1,8 @@
-// Webmention (W3C): een pagina laat een andere pagina weten "ik link naar jou".
-// Versturen: zoek het endpoint van de doelpagina en stuur daar source + target naartoe.
-// Ontvangen: haal de bronpagina op, kijk of ze echt naar ons linkt en lees wat voor reactie het is.
-
 import * as cheerio from 'cheerio';
 import { veiligOphalen, leesTekst } from './veilig-ophalen.js';
 
 const AGENT = 'LifeImitatesArt-Webmention/1.0';
 
-// Een adres zonder #stuk, of null als het geen http(s)-adres is.
 export function geldigeUrl(waarde, basis) {
   try {
     const url = new URL(String(waarde ?? '').trim(), basis);
@@ -23,8 +18,6 @@ const heeftRel = (rel, naam) => String(rel).toLowerCase().split(/\s+/).includes(
 
 // --- Versturen ---------------------------------------------------------------------------------
 
-// Waar ontvangt een pagina webmentions? Eerst de HTTP Link-header, dan het eerste
-// <link> of <a> met rel="webmention" in de HTML (W3C Webmention 3.1.2).
 export function zoekEndpoint({ linkHeader = '', html = '', url }) {
   for (const deel of linkHeader.split(/,(?=\s*<)/)) {
     const m = deel.match(/^\s*<([^>]*)>(.*)$/s);
@@ -70,7 +63,6 @@ export async function verstuur(bron, doel) {
 
 const zuiver = (tekst) => String(tekst ?? '').replace(/\s+/g, ' ').trim();
 
-// Uitkomst: { weg: true } als de bron (niet meer) naar het doel linkt, anders wat we tonen.
 export async function controleer(bron, doel) {
   const res = await veiligOphalen(bron, { headers: { 'User-Agent': AGENT, Accept: 'text/html, */*;q=0.8' } });
   if (!res.ok) {
@@ -80,7 +72,6 @@ export async function controleer(bron, doel) {
   return leesBron(await leesTekst(res), bron, doel);
 }
 
-// Microformats2 lezen met cheerio: h-entry, p-author, e-content, u-like-of, u-repost-of, u-in-reply-to.
 export function leesBron(html, bron, doel) {
   const $ = cheerio.load(html);
   const basisAttr = $('base[href]').attr('href');

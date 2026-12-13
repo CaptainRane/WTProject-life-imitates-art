@@ -1,7 +1,3 @@
-// De webserver. De posepagina en de zoekpagina zijn gewone HTML, CSS en JavaScript in public/.
-// De server doet daarnaast: poses bewaren, een pagina per pose tonen, webmentions versturen en ontvangen,
-// een RSS-feed maken en poses delen op de fediverse als het ActivityPub-account @museum@<domein>.
-
 import express from 'express';
 import { readFileSync } from 'node:fs';
 import { writeFile, unlink } from 'node:fs/promises';
@@ -18,15 +14,15 @@ import { laadSleutels } from './src/activitypub.js';
 import { maakFediverse } from './src/fediverse.js';
 
 const PORT = Number(process.env.PORT) || 3000;
-const MAX_PER_DAG = 300; // poses per dag voor de hele site, zodat de schijf niet volloopt
-const MAX_VERMELDINGEN = 200; // webmentions per pose
+const MAX_PER_DAG = 300;
+const MAX_VERMELDINGEN = 200;
 
 const schilderijen = new Map(
   JSON.parse(readFileSync('public/data/schilderijen.json', 'utf8')).schilderijen.map((s) => [s.id, s]),
 );
 
 const app = express();
-// Op Plesk staat er een proxy voor de app. Alleen die (op dezelfde machine) mag het echte IP-adres doorgeven.
+// Plesk: alleen de proxy op dezelfde machine mag het echte IP-adres doorgeven.
 app.set('trust proxy', 'loopback');
 app.disable('x-powered-by');
 app.use((req, res, next) => {
@@ -34,7 +30,6 @@ app.use((req, res, next) => {
   next();
 });
 
-// Het publieke adres van de site. Zet BASE_URL online (bv. https://jouwdomein.be), anders gebruiken we de Host-header.
 const basis = (req) => (process.env.BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
 const eigenHost = (req) => new URL(basis(req)).host;
 
@@ -48,8 +43,6 @@ async function logboek(regel) {
   });
 }
 
-// Een tweede site die elke nieuwe pose via webmention ontvangt (webmention.io), zoals
-// https://webmention.julianvandeynse.ikdoeict.be/. Leeg = uit.
 const WEBMENTION_SITE = geldigeUrl(process.env.WEBMENTION_SITE || '');
 
 async function stuurWebmention(bron, doel) {
@@ -113,7 +106,6 @@ app.post('/api/poses', limiet({ aantal: 6, minuten: 10 }), express.json({ limit:
     });
   }
   if (WEBMENTION_SITE) {
-    // Op de achtergrond: webmention.io haalt onze pagina op, en die bestaat nu al.
     stuurWebmention(url, WEBMENTION_SITE).then((uit) => wijzig('poses.json', (items) => {
       const p = items.find((x) => x.id === id);
       if (p && !p.verwijderd) p.gedeeldOp = { url: WEBMENTION_SITE, ok: uit.ok, bericht: uit.bericht };
@@ -130,7 +122,6 @@ app.get('/poses', async (req, res) => {
   res.set('Link', '</webmention>; rel="webmention"').type('html').send(posesPagina({ poses, schilderijen, account: fediverse.account(req) }));
 });
 
-// Linked Data: een schilderij of een pose als JSON-LD (schema.org), om te downloaden of door te geven.
 const jsonLd = (res, data) => res.type('application/ld+json').set('Access-Control-Allow-Origin', '*').send(JSON.stringify(data, null, 2));
 
 app.get('/schilderij/:bestand', (req, res, next) => {
@@ -169,7 +160,6 @@ app.get('/pose/:id', async (req, res, next) => {
   }));
 });
 
-// RSS: de nieuwste poses. /feed.xml is een tweede naam voor wie dat adres probeert.
 app.get(['/rss.xml', '/feed.xml'], async (req, res) => {
   const poses = (await lijst('poses.json')).filter((p) => !p.verwijderd).slice(-AANTAL_IN_FEED).reverse();
   res.type('application/rss+xml; charset=utf-8').set('Cache-Control', 'public, max-age=300')
@@ -195,8 +185,6 @@ app.post('/pose/:id/beheer', limiet({ aantal: 10, minuten: 10 }), express.urlenc
   });
   if (req.body.pose !== 'weg') return res.redirect(303, `/pose/${pose.id}?melding=verwijderd`);
 
-  // Een verwijderde pose geeft voortaan 410 Gone. Wie we eerder een webmention stuurden, krijgt er nog een,
-  // zodat die site ziet dat de pagina weg is en de reactie ook kan wissen.
   await wijzig('poses.json', (items) => {
     const i = items.findIndex((p) => p.id === pose.id);
     items[i] = { id: pose.id, verwijderd: true, tijd: pose.tijd, link: pose.link, gedeeldOp: pose.gedeeldOp };
@@ -218,7 +206,6 @@ async function verwerk(bron, doel, id) {
   try {
     uitkomst = await controleer(bron, doel);
   } catch (err) {
-    // De bron kon niet opgehaald worden: niets wissen, het kan een tijdelijk probleem zijn.
     return logboek({ richting: 'in', bron, doel, ok: false, bericht: `Bron ophalen mislukt: ${err.cause?.message || err.message}` });
   }
   const nu = new Date().toISOString();
@@ -251,10 +238,9 @@ app.post('/webmention', limiet({ aantal: 30, minuten: 10 }), express.urlencoded(
   const pose = (await lijst('poses.json')).find((p) => p.id === id && !p.verwijderd);
   if (!pose) return fout('Die pose bestaat niet (meer).');
 
-  // De controle gebeurt na het antwoord, een voor een (zo raadt de W3C-standaard het aan).
+  // Controle na het antwoord, een voor een, zoals de W3C-standaard aanraadt.
   wachtrij = wachtrij.then(() => verwerk(bron, doel, id)).catch(console.error);
 
-  // Kwam het van het formulier op de posepagina? Stuur de bezoeker dan terug.
   if (req.get('sec-fetch-mode') === 'navigate' || (req.get('accept') || '').includes('text/html')) {
     return res.redirect(303, `/pose/${id}?melding=ontvangen`);
   }
@@ -273,5 +259,5 @@ app.use((err, req, res, next) => {
   res.status(err.status || 500).json({ fout: err.status === 413 ? 'Dat is te groot.' : 'Er ging iets mis op de server.' });
 });
 
-await laadSleutels(); // het sleutelpaar van het fediverse-account, een keer gemaakt
+await laadSleutels();
 app.listen(PORT, () => console.log(`Life Imitates Art draait op http://localhost:${PORT}`));

@@ -1,10 +1,3 @@
-// Alles over houdingen: welke punten MoveNet geeft, hoe we een houding een naam geven
-// en hoe we er getallen van maken die TensorFlow.js kan vergelijken.
-// Dit bestand wordt gebruikt door de browser, door scripts/analyseer.js en door de tests.
-//
-// Een houding = 17 punten [x, y, score] in de volgorde van MoveNet.
-// x en y moeten dezelfde eenheid hebben (pixels), y gaat naar beneden.
-
 export const PUNTEN = [
   'nose', 'left_eye', 'right_eye', 'left_ear', 'right_ear',
   'left_shoulder', 'right_shoulder', 'left_elbow', 'right_elbow',
@@ -14,7 +7,6 @@ export const PUNTEN = [
 
 export const MIN_SCORE = 0.3;
 
-// Lijnen voor het stokfiguurtje.
 export const SKELET = [
   [5, 6], [5, 7], [7, 9], [6, 8], [8, 10], [5, 11], [6, 12], [11, 12],
   [11, 13], [13, 15], [12, 14], [14, 16], [0, 1], [0, 2], [1, 3], [2, 4],
@@ -23,9 +15,6 @@ export const SKELET = [
 const NEUS = 0, LS = 5, RS = 6, LE = 7, RE = 8, LW = 9, RW = 10, LH = 11, RH = 12, LK = 13, RK = 14, LA = 15, RA = 16;
 
 // --- Ledematen: de basis om houdingen te vergelijken --------------------------------------
-// Elk lidmaat wordt een richting (een pijl van lengte 1). Twee mensen staan in dezelfde houding
-// als hun armen, benen en romp dezelfde kant op wijzen, hoe groot of waar ze ook staan.
-// Het gewicht zegt hoe belangrijk een lidmaat is: armen zeggen het meest over een pose.
 export const LEDEMATEN = [
   { naam: 'linkerbovenarm', van: LS, naar: LE, gewicht: 2, spiegel: 1 },
   { naam: 'rechterbovenarm', van: RS, naar: RE, gewicht: 2, spiegel: 0 },
@@ -40,7 +29,7 @@ export const LEDEMATEN = [
   { naam: 'schouders', van: LS, naar: RS, gewicht: 1, spiegel: 10, wissel: true },
   { naam: 'hoofd', van: 'nek', naar: NEUS, gewicht: 1, spiegel: 11 },
 ];
-export const AANTAL_GETALLEN = LEDEMATEN.length * 2;
+const AANTAL_GETALLEN = LEDEMATEN.length * 2;
 
 const gezien = (kp, i) => kp[i] && kp[i][2] >= MIN_SCORE;
 const midden = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.min(a[2], b[2])];
@@ -51,10 +40,6 @@ function punt(kp, i) {
   return gezien(kp, i) ? kp[i] : null;
 }
 
-// Maakt van een houding 24 getallen (12 richtingen x en y) en 12 "zichtbaar"-waarden.
-// Een lidmaat dat niet te zien is, wordt 0 0, zodat het bij het vergelijken niets uitmaakt.
-// De wortel van het gewicht zit al in de getallen: vermenigvuldig je twee houdingen,
-// dan telt elk lidmaat precies "gewicht" keer mee.
 export function houdingNaarGetallen(kp) {
   const richting = new Float32Array(AANTAL_GETALLEN);
   const zichtbaar = new Float32Array(LEDEMATEN.length);
@@ -71,13 +56,11 @@ export function houdingNaarGetallen(kp) {
   return { richting, zichtbaar };
 }
 
-// Dezelfde houding in spiegelbeeld: links en rechts wisselen, x wordt -x.
 export function spiegelGetallen({ richting, zichtbaar }) {
   const r = new Float32Array(richting.length);
   const z = new Float32Array(zichtbaar.length);
   LEDEMATEN.forEach((lid, i) => {
     const j = lid.spiegel;
-    // De schouderlijn loopt van links naar rechts: in spiegelbeeld keert die om.
     const teken = lid.wissel ? -1 : 1;
     r[i * 2] = -richting[j * 2] * teken;
     r[i * 2 + 1] = richting[j * 2 + 1] * teken;
@@ -86,8 +69,6 @@ export function spiegelGetallen({ richting, zichtbaar }) {
   return { richting: r, zichtbaar: z };
 }
 
-// Hoe goed twee houdingen overeenkomen, zonder TensorFlow.js (voor de tests en de scripts).
-// De browser doet precies hetzelfde, maar voor alle figuren tegelijk met tf.matMul (zie match.js).
 export function gelijkenis(jij, figuur) {
   let som = 0, gedeeld = 0, getoond = 0;
   for (let i = 0; i < LEDEMATEN.length; i++) {
@@ -98,19 +79,14 @@ export function gelijkenis(jij, figuur) {
   return score(som, gedeeld, getoond);
 }
 
-// som: hoeveel de richtingen samen overeenkomen (-gedeeld … +gedeeld)
-// gedeeld: hoeveel gewicht er bij allebei zichtbaar is
-// getoond: hoeveel gewicht er bij jou zichtbaar is
-// Resultaat tussen 0 en 1. Wie weinig van zijn lichaam toont, kan niet hoog scoren.
 export function score(som, gedeeld, getoond) {
   if (gedeeld < 4 || getoond === 0) return 0;
-  const richting = Math.max(0, som / gedeeld); // gemiddelde cosinus, 1 = alles wijst dezelfde kant op
+  const richting = Math.max(0, som / gedeeld);
   const dekking = Math.min(1, gedeeld / getoond);
   return richting * Math.sqrt(dekking);
 }
 
 // --- Een naam voor de houding ---------------------------------------------------------------
-// Eenvoudige regels, gemeten in romplengtes zodat ze dichtbij en veraf werken.
 export const HOUDINGEN = [
   'liggend', 'handen aan het hoofd', 'beide armen omhoog', 'armen gespreid', 'een arm omhoog', 'wijzend',
   'handen samen', 'zittend', 'voorovergebogen', 'staand', 'rechtop', 'bovenlijf',
@@ -144,7 +120,6 @@ export function houdingNamen(kp) {
   const rompHoek = heup ? hoekMetVerticaal(schouder, heup) : 0;
   if (heup && rompHoek > 55) namen.add('liggend');
 
-  // Zoals De Schreeuw: beide handen dicht bij het gezicht. Dat gaat voor "armen omhoog".
   const bijHoofd = (w) => gezien(kp, w) && gezien(kp, NEUS) && afstand(kp[w], kp[NEUS]) < 0.5 * romp;
   const handenAanHoofd = bijHoofd(LW) && bijHoofd(RW);
   if (handenAanHoofd) namen.add('handen aan het hoofd');
@@ -170,7 +145,6 @@ export function houdingNamen(kp) {
     else if ((gezien(kp, LK) || gezien(kp, RK)) && (gezien(kp, LA) || gezien(kp, RA))) namen.add('staand');
   }
   if (!heup) namen.add('bovenlijf');
-  // Schouders en heupen te zien, maar de benen niet (zoals een ruiter): dan weten we alleen dat de romp rechtop staat.
   if (!namen.size) namen.add('rechtop');
 
   return HOUDINGEN.filter((h) => namen.has(h));
@@ -180,15 +154,12 @@ export const houdingNaam = (kp) => houdingNamen(kp)[0] ?? 'onduidelijk';
 
 // --- Hulpjes ----------------------------------------------------------------------------------
 
-// MoveNet in de browser geeft { keypoints: [{ x, y, score, name }] }; wij werken met [x, y, score].
 export const naarLijst = (pose) => pose.keypoints.map((k) => [k.x, k.y, k.score]);
 
-// Schilderijen bewaren hun punten als fractie van de breedte en hoogte (0 … 1).
 export const naarPixels = (kp, breedte, hoogte) => kp.map(([x, y, s]) => [x * breedte, y * hoogte, s]);
 
 export const aantalGezien = (kp) => kp.filter((k) => k[2] >= MIN_SCORE).length;
 
-// Midden van een figuur, om personen van links naar rechts te sorteren.
 export function middenX(kp) {
   const xs = kp.filter((k) => k[2] >= MIN_SCORE).map((k) => k[0]);
   return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;

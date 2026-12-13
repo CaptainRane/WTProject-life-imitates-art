@@ -18,7 +18,6 @@ test('schilderij als schema.org VisualArtwork, gekoppeld aan Wikidata', () => {
   assert.ok(ld.sameAs.includes('https://www.wikidata.org/wiki/Q12418'));
   assert.ok(ld.additionalProperty.some((p) => p.measurementTechnique === 'MoveNet MultiPose'));
   assert.ok(!JSON.stringify(ld).includes('undefined'));
-  // Elk schilderij geeft geldige JSON zonder lege velden
   for (const s of schilderijen) assert.doesNotThrow(() => JSON.parse(JSON.stringify(schilderijJsonLd(s, SITE))));
 });
 

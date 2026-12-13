@@ -1,11 +1,3 @@
-// Stap 1: haal bekende schilderijen met mensen erop van Wikidata en download een afbeelding.
-//
-//   npm run schilderijen                 -> 800 kandidaten (daarna kiest analyseer.js er 250)
-//   npm run schilderijen -- --aantal 300 -> een ander aantal
-//
-// De schilderijen uit data/vaste-lijst.json (bekende houdingen) zijn altijd kandidaat.
-// Resultaat: data/kandidaten.json en de afbeeldingen in .cache/images/
-
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -21,17 +13,15 @@ const UIT = path.join(ROOT, 'data', 'kandidaten.json');
 const CACHE = path.join(ROOT, '.cache', 'images');
 const VAST = path.join(ROOT, 'data', 'vaste-lijst.json');
 
-// Genres waarin bijna altijd mensen staan.
 const GENRES = [
-  'Q742333', // historieschilderij
-  'Q3374376', // mythologisch schilderij
-  'Q2864737', // religieuze kunst
-  'Q1047337', // genrekunst
-  'Q2839016', // allegorie
-  'Q40446', // naakt
-  'Q134307', // portret
+  'Q742333',
+  'Q3374376',
+  'Q2864737',
+  'Q1047337',
+  'Q2839016',
+  'Q40446',
+  'Q134307',
 ];
-// Of: het schilderij beeldt een mens, man, vrouw, meisje, jongen of kind af.
 const MENSEN = ['Q5', 'Q8441', 'Q467', 'Q3031', 'Q3010', 'Q7569'];
 
 const qid = (uri) => uri.split('/').pop();
@@ -43,10 +33,10 @@ async function sparql(query) {
     try {
       const res = await fetch(`${ENDPOINT}?query=${encodeURIComponent(query)}`, {
         headers: { Accept: 'application/sparql-results+json', 'User-Agent': USER_AGENT },
-        signal: AbortSignal.timeout(90_000), // Wikidata stopt zelf na 60 s, maar soms blijft de verbinding hangen
+        signal: AbortSignal.timeout(90_000),
       });
       if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-      return (await res.json()).results.bindings; // een afgebroken antwoord geeft hier ook een fout
+      return (await res.json()).results.bindings;
     } catch (err) {
       if (poging === 3) throw new Error(`SPARQL mislukt: ${err.message}`);
       console.log(`  Wikidata: ${err.message.slice(0, 60)}, opnieuw over ${poging * 10} s...`);
@@ -55,7 +45,6 @@ async function sparql(query) {
   }
 }
 
-// Hoe bekend een schilderij is, meten we met het aantal Wikipedia-artikels erover (sitelinks).
 async function bekendsteSchilderijen() {
   const perGenre = await sparql(`
 SELECT DISTINCT ?schilderij ?links WHERE {
@@ -73,7 +62,6 @@ SELECT DISTINCT ?schilderij ?links WHERE {
   for (const r of [...perGenre, ...metMensen]) links.set(qid(r.schilderij.value), Number(r.links.value));
   const top = [...links].sort((a, b) => b[1] - a[1]).slice(0, AANTAL);
 
-  // De vaste lijst erbij, met hun eigen aantal Wikipedia-artikels.
   const vast = Object.keys(JSON.parse(await readFile(VAST, 'utf8')).schilderijen);
   const ontbreekt = vast.filter((id) => !top.some(([t]) => t === id));
   if (ontbreekt.length) {
@@ -87,7 +75,6 @@ SELECT ?schilderij ?links WHERE {
   return top.sort((a, b) => b[1] - a[1]).map(([id, n]) => [id, n, vast.includes(id)]);
 }
 
-// Gegevens in groepjes van 50 en in aparte vragen ophalen, anders wordt het te zwaar voor Wikidata.
 async function details(ids) {
   const waarden = ids.map((id) => `wd:${id}`).join(' ');
   const taal = 'SERVICE wikibase:label { bd:serviceParam wikibase:language "nl,en,mul". }';
@@ -113,7 +100,6 @@ SELECT ?s ?${veld}Label WHERE {
   return { basis, extra };
 }
 
-// Antwoorden van Wikidata bewaren, zodat een tweede poging niet alles opnieuw moet vragen.
 async function bewaard(naam, ids, vraag) {
   const pad = path.join(ROOT, '.cache', 'wikidata', `${naam}.json`);
   try {
@@ -137,7 +123,7 @@ async function download(id, bestand) {
     const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT } });
     if (res.ok) {
       await writeFile(pad, Buffer.from(await res.arrayBuffer()));
-      await wacht(300); // rustig aan voor de servers van Wikimedia
+      await wacht(300);
       return 'gedownload';
     }
     if (res.status !== 429 && res.status < 500) throw new Error(`${res.status} ${res.statusText}`);

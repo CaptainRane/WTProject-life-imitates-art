@@ -1,11 +1,7 @@
-// Stokfiguurtjes en kaders tekenen op een canvas.
 import { SKELET, MIN_SCORE } from './pose.js';
 
-// Een kleur per persoon, van links naar rechts.
 export const KLEUREN = ['#ff5a36', '#3d7bff', '#ffc21a', '#19b39f', '#e0479e', '#8a63ff'];
 
-// kp: punten in pixels. spiegel: breedte van het beeld als het gespiegeld getoond wordt.
-// stippel: voor figuren die met de hand zijn aangeduid in plaats van door MoveNet.
 export function tekenSkelet(ctx, kp, kleur, { dikte = 4, spiegel = 0, stippel = false } = {}) {
   const x = (p) => (spiegel ? spiegel - p[0] : p[0]);
   ctx.lineCap = 'round';
@@ -36,7 +32,6 @@ function lijnen(ctx, kp, x) {
   ctx.stroke();
 }
 
-// Een labeltje boven het hoofd van een figuur.
 export function tekenLabel(ctx, kp, tekst, kleur, { spiegel = 0, grootte = 15 } = {}) {
   const zichtbaar = kp.filter((p) => p[2] >= MIN_SCORE);
   if (!zichtbaar.length) return;
@@ -55,7 +50,6 @@ export function tekenLabel(ctx, kp, tekst, kleur, { spiegel = 0, grootte = 15 } 
   ctx.fillText(tekst, x, y - grootte * 0.3);
 }
 
-// Canvas even groot maken als het beeld eronder, ook op schermen met veel pixels.
 export function maakKlaar(canvas, breedte, hoogte) {
   if (canvas.width !== breedte || canvas.height !== hoogte) {
     canvas.width = breedte;

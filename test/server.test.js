@@ -1,5 +1,3 @@
-// Start de echte server met een lege opslag en test de hele weg:
-// pose bewaren -> pagina -> webmention naar een andere pose -> die verschijnt daar.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -12,8 +10,6 @@ const PORT = 3317;
 const BASIS = `http://localhost:${PORT}`;
 let server, map, tweede, TWEEDE;
 
-// Een nagemaakte tweede site met een endpoint zoals webmention.io: het haalt de bron op
-// en kijkt of die naar de tweede site linkt, net zoals webmention.io dat doet.
 const ontvangen = [];
 function startTweedeSite() {
   tweede = http.createServer((req, res) => {
@@ -86,7 +82,6 @@ test('pose bewaren, tonen en een webmention sturen naar een andere pose', async 
   assert.match(html, /class="h-entry"/);
   assert.match(html, /Ada als Mona Lisa/);
 
-  // De tweede pose reageert op de eerste: de server stuurt een webmention naar zichzelf.
   const tweede = await (await bewaar({ naam: 'Bo', link: eerste.url })).json();
   assert.equal(tweede.webmention.ok, true, tweede.webmention.bericht);
   const metReactie = await wachtOp(async () => {
@@ -99,7 +94,6 @@ test('pose bewaren, tonen en een webmention sturen naar een andere pose', async 
   assert.match(lijst, /Ada als Mona Lisa/);
   assert.match(lijst, /Bo als Mona Lisa/);
 
-  // Beheer: de tweede pose verwijderen geeft 410, en de reactie verdwijnt dan ook bij de eerste.
   const fout = await fetch(`${tweede.url}/beheer`, { method: 'POST', redirect: 'manual', body: new URLSearchParams({ pose: 'weg', wachtwoord: 'fout' }) });
   assert.match(fout.headers.get('location'), /fout-wachtwoord/);
   await fetch(`${tweede.url}/beheer`, { method: 'POST', redirect: 'manual', body: new URLSearchParams({ pose: 'weg', wachtwoord: 'test-wachtwoord' }) });
@@ -115,7 +109,6 @@ test('RSS-feed met de nieuwste poses, veilig ge-escaped', async () => {
   const feed = await res.text();
   assert.match(feed, /^<\?xml version="1.0" encoding="UTF-8"\?>\n<rss version="2.0"/);
   assert.match(feed, new RegExp(`<atom:link href="${BASIS}/rss.xml" rel="self"`));
-  // De nieuwste pose staat bovenaan.
   const eerste = feed.match(/<item>[\s\S]*?<\/item>/)[0];
   assert.match(eerste, new RegExp(`<guid isPermaLink="true">${pose.url}</guid>`));
   assert.match(eerste, /<title>Tom &#x26; &#x3C;Jerry&#x3E; als Mona Lisa<\/title>/);
@@ -123,7 +116,6 @@ test('RSS-feed met de nieuwste poses, veilig ge-escaped', async () => {
   assert.match(eerste, /<category>Mona Lisa<\/category>/);
   assert.doesNotMatch(feed, /<Jerry>/);
   assert.equal((await fetch(`${BASIS}/feed.xml`)).status, 200);
-  // Auto-discovery op de pagina's.
   assert.match(await (await fetch(`${BASIS}/`)).text(), /rel="alternate" type="application\/rss\+xml"/);
   assert.match(await (await fetch(pose.url)).text(), /rel="alternate" type="application\/rss\+xml"/);
 });

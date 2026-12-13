@@ -1,5 +1,3 @@
-// De zoekpagina: zoekbalk, filters, kleur zoeken met tensors en een venster per schilderij.
-
 import { laadSchilderijen, beeld, onderschrift, wikidata, commons } from './data.js';
 import { maakIndex, zoek, kleurAandelen, houdingenVan, personenTags, MIN_KLEUR } from './zoek.js';
 import { KLEURNAMEN, VOORBEELD, naarLab, vanHex } from './kleuren.js';
@@ -15,20 +13,17 @@ let schilderijen, index;
 const staat = { vraag: '', personen: '', houding: '', kleur: '', kenmerk: '', eigenKleur: '' };
 
 // --- Zoeken op een eigen kleur, met TensorFlow.js ------------------------------------------------
-// Elk schilderij heeft 6 kleuren met hun aandeel. We zetten alles in CIELAB (waar afstand ongeveer
-// is wat je ziet) en berekenen voor alle schilderijen tegelijk hoe dicht ze bij jouw kleur zitten.
 let kleurData;
 function kleurScores(hex) {
   const tf = window.tf;
   if (!kleurData) {
     const lab = schilderijen.map((s) => Array.from({ length: 6 }, (_, i) => (s.kleuren[i] ? naarLab(vanHex(s.kleuren[i].hex)) : [0, 0, 0])));
     const aandeel = schilderijen.map((s) => Array.from({ length: 6 }, (_, i) => s.kleuren[i]?.aandeel ?? 0));
-    kleurData = { lab: tf.tensor3d(lab), aandeel: tf.tensor2d(aandeel) }; // [schilderijen, 6, 3] en [schilderijen, 6]
+    kleurData = { lab: tf.tensor3d(lab), aandeel: tf.tensor2d(aandeel) };
   }
   return tf.tidy(() => {
     const doel = tf.tensor1d(naarLab(vanHex(hex)));
-    const afstand = kleurData.lab.sub(doel).square().sum(2).sqrt(); // [schilderijen, 6]
-    // Dichtbij en veel oppervlak = hoge score. exp(-afstand / 20) is 1 bij dezelfde kleur, ~0 bij een andere.
+    const afstand = kleurData.lab.sub(doel).square().sum(2).sqrt();
     return kleurData.aandeel.mul(afstand.div(-20).exp()).sum(1).arraySync();
   });
 }
@@ -78,7 +73,6 @@ function kaart({ s, treffers, kleur }) {
     stip.style.flexGrow = Math.max(1, Math.round(k.aandeel * 20));
     return stip;
   }));
-  // Eerst de tags die je zocht, dan houdingen en voorwerpen.
   const eigen = [...treffers];
   const rest = [...personenTags(s.personen).slice(0, 1), ...houdingenVan(s), ...new Set(s.voorwerpen.map((v) => v.naam))]
     .filter((t) => !eigen.includes(t));
@@ -177,7 +171,6 @@ function open(s) {
 const EIGENSCHAPPEN = { P571: 'gemaakt', P186: 'materiaal', P1071: 'gemaakt in', P195: 'collectie', P276: 'locatie', P135: 'stroming', P180: 'beeldt af' };
 let sparqlStop = null;
 
-// Antwoorden onthouden zolang het tabblad open is: zo vraagt een schilderij dat je opnieuw opent niets opnieuw.
 async function vraagMetGeheugen(query, signal) {
   const sleutel = `sparql:${query}`;
   const bewaard = sessionStorage.getItem(sleutel);
@@ -186,7 +179,7 @@ async function vraagMetGeheugen(query, signal) {
   const rijen = await vraagWikidata(query, { signal });
   try {
     sessionStorage.setItem(sleutel, JSON.stringify(rijen));
-  } catch { /* geheugen vol: dan maar niet onthouden */ }
+  } catch { }
   return { rijen, ms: Math.round(performance.now() - t0) };
 }
 
@@ -194,7 +187,7 @@ const melding = (tekst, klasse = 'klein') => Object.assign(document.createElemen
 const herkomst = (aantal, ms) => melding(`${aantal} ${aantal === 1 ? 'resultaat' : 'resultaten'} · ${ms === null ? 'uit het geheugen van dit tabblad' : `${ms} ms bij Wikidata`}`);
 
 function toonLinkedData(s) {
-  sparqlStop?.abort(); // een vorig schilderij is nog bezig: die antwoorden hebben we niet meer nodig
+  sparqlStop?.abort();
   sparqlStop = new AbortController();
   const { signal } = sparqlStop;
 
@@ -221,8 +214,8 @@ function toonLinkedData(s) {
     const volgorde = Object.keys(EIGENSCHAPPEN);
     const dl = document.createElement('dl');
     dl.className = 'feiten';
-    for (const r of rijen.sort((a, b) => volgorde.indexOf(qidUit2(a.eigenschap)) - volgorde.indexOf(qidUit2(b.eigenschap)))) {
-      const p = qidUit2(r.eigenschap);
+    for (const r of rijen.sort((a, b) => volgorde.indexOf(qidUit(a.eigenschap)) - volgorde.indexOf(qidUit(b.eigenschap)))) {
+      const p = qidUit(r.eigenschap);
       const dt = document.createElement('dt');
       dt.innerHTML = '<span></span> <code></code>';
       dt.querySelector('span').textContent = EIGENSCHAPPEN[p] ?? r.eigenschapLabel;
@@ -239,7 +232,7 @@ function toonLinkedData(s) {
     if (!rijen.length) return $('d-maker-werk').replaceChildren(melding('Wikidata kent geen ander schilderij van deze maker met een afbeelding.'));
     $('d-maker-werk').replaceChildren(...rijen.map((r) => {
       const id = qidUit(r.werk);
-      const bij = schilderijen.find((x) => x.id === id); // staat het ook in onze 250?
+      const bij = schilderijen.find((x) => x.id === id);
       const li = document.createElement('li');
       li.innerHTML = '<a><img alt="" loading="lazy"><span></span></a>';
       const a = li.querySelector('a');
@@ -260,8 +253,6 @@ function toonLinkedData(s) {
     }), herkomst(rijen.length, ms));
   }).catch(fout('d-maker-werk'));
 }
-
-const qidUit2 = (uri) => uri.split('/').pop(); // P-nummers (eigenschappen)
 
 $('detail').addEventListener('close', () => sparqlStop?.abort());
 
@@ -345,7 +336,6 @@ function bouwFilters() {
     };
   }
 
-  // Alleen houdingen die MoveNet echt op een schilderij vond, met hun aantal.
   for (const h of HOUDINGEN) {
     const aantal = schilderijen.filter((s) => houdingenVan(s).includes(h)).length;
     if (aantal) $('houding-filter').add(new Option(`${h} (${aantal})`, h));
