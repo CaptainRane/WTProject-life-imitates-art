@@ -23,7 +23,7 @@ Je hebt [Node.js](https://nodejs.org) 20 of nieuwer nodig.
 ```bash
 npm install
 npm start          # http://localhost:3000
-npm test           # tests voor houdingen, zoeken, poses, webmentions en RSS
+npm test           # tests voor houdingen, zoeken, poses, webmentions, RSS en Mastodon
 ```
 
 Omgevingsvariabelen (in Plesk bij *Custom environment variables*, nooit in de code):
@@ -32,6 +32,9 @@ Omgevingsvariabelen (in Plesk bij *Custom environment variables*, nooit in de co
 |---|---|
 | `BASE_URL` | Het publieke adres, bv. `https://jouwdomein.be`. Nodig online: zo weet de server zijn eigen adres voor webmentions en de links in de RSS-feed. |
 | `ADMIN_PASSWORD` | Wachtwoord om poses en webmentions te verwijderen (onder *Beheer* op een posepagina). Leeg = verwijderen staat uit. |
+| `MASTODON_URL` | De Mastodon-server van het botaccount, bv. `https://mastodon.social`. |
+| `MASTODON_TOKEN` | De toegangssleutel van het botaccount (zie *8. Mastodon*). Geheim: nooit in de code of in Git. |
+| `MASTODON_ZICHTBAARHEID` | `unlisted` (standaard: volgers zien het, de openbare tijdlijn niet), `public` of `private`. |
 | `OPSLAG` | Map voor bewaarde poses, foto's en webmentions. Standaard `opslag/` (staat in `.gitignore`). |
 
 De schilderijen en hun tags staan al in `public/data/schilderijen.json` en `public/schilderijen/`. Je hoeft de volgende stappen dus alleen te doen als je ze opnieuw wilt maken.
@@ -113,6 +116,25 @@ Elke pose krijgt een pagina `/pose/<id>` met microformats2: `h-entry`, `p-name`,
 - Tekst wordt ge-escaped. In titels worden `&` en `<` hexadecimale verwijzingen (`&#x26;`), zoals de W3C-validator aanraadt.
 - De [W3C Feed Validation Service](https://validator.w3.org/feed/) vond de feed geldig. Test het online met het adres van je site.
 
+### 8. Mastodon
+
+Elke nieuwe pose kan ook verschijnen op een Mastodon-botaccount, via de API van Mastodon (`src/mastodon.js`).
+
+- De post bevat het schilderij (met alt-tekst), de score, de houdingen en de link naar de posepagina. **Nooit het camerabeeld en nooit de naam die de bezoeker invulde.** Zo kan niemand iets kwetsends via het account laten posten.
+- De bezoeker kan het vinkje "Ook delen op Mastodon" uitzetten. Het vinkje staat er alleen als het botaccount ingesteld is.
+- Hoogstens 20 posts per uur. Posten gebeurt op de achtergrond, een voor een, met een `Idempotency-Key`, zodat een nieuwe poging geen dubbele post geeft.
+- Op de posepagina staat dan een knop *Op Mastodon* (`u-syndication`, de IndieWeb-manier om te zeggen "dit staat ook daar"). Verwijder je de pose, dan verdwijnt de post ook.
+
+**Het botaccount instellen** (eenmalig, zelf doen):
+
+1. Kies een Mastodon-server die bots toelaat (staat in de regels van de server) en maak er een account aan.
+2. Vink bij *Profiel bewerken* aan dat dit een bot-account is.
+3. Ga naar *Voorkeuren → Ontwikkeling → Nieuwe applicatie*. Geef ze een naam (bv. Life Imitates Art) en vink alleen `write:statuses`, `write:media` en `read:accounts` aan.
+4. Open de applicatie en kopieer *Je toegangssleutel*.
+5. Zet in Plesk `MASTODON_URL` (de server) en `MASTODON_TOKEN` (de sleutel) en herstart de app. Lokaal kan het ook: `$env:MASTODON_URL="https://…"; $env:MASTODON_TOKEN="…"; npm start` in PowerShell.
+
+De test (`test/server.test.js`) gebruikt een nagemaakte Mastodon-server, dus er gaat niets naar een echt account.
+
 ## Bestanden
 
 ```
@@ -141,6 +163,7 @@ src/
   paginas.js            HTML voor /pose/…, /poses en /webmentions (microformats2, SVG-stokfiguren)
   webmention.js         endpoint zoeken, versturen, bron lezen met cheerio
   rss.js                RSS 2.0-feed met de nieuwste poses
+  mastodon.js           nieuwe poses posten op een Mastodon-botaccount
   veilig-ophalen.js     fetch die geen interne adressen bezoekt
   opslag.js, limiet.js  JSON-bestanden bewaren, aantal aanvragen per IP begrenzen
 test/                   node --test (ook een test die de echte server start)

@@ -122,6 +122,7 @@ export function posePagina({ pose, schilderij: s, url, vermeldingen, beheer, mel
         <a class="knop hoofd" href="/">Probeer het zelf</a>
         <a class="knop" href="/zoeken.html?id=${esc(s.id)}">Over het schilderij</a>
         <button type="button" data-kopieer="${esc(url)}">Kopieer link</button>
+        ${pose.mastodon?.url ? `<a class="knop u-syndication" href="${esc(pose.mastodon.url)}" rel="noopener">Op Mastodon</a>` : ''}
       </p>
     </article>
 

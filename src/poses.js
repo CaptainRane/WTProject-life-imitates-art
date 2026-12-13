@@ -58,5 +58,6 @@ export function keurPoseGoed(invoer, schilderijen) {
     naam,
     link,
     foto,
+    mastodon: invoer.mastodon !== false, // standaard delen, tenzij de bezoeker het vinkje uitzet
   };
 }

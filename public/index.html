@@ -55,6 +55,8 @@
           <input name="naam" maxlength="40" autocomplete="off"></label>
         <label class="vink" id="foto-keuze"><input type="checkbox" name="foto">
           <span>Ook mijn camerabeeld bewaren. Zonder vinkje bewaart de site alleen het stokfiguurtje. Staan er anderen mee in beeld? Vraag het hen eerst.</span></label>
+        <label class="vink" id="mastodon-keuze" hidden><input type="checkbox" name="mastodon" checked>
+          <span>Ook delen op Mastodon via <a id="mastodon-account" target="_blank" rel="noopener">het botaccount</a>. Alleen het schilderij, de score en de link gaan mee, nooit je camerabeeld of je naam.</span></label>
         <label>Stuur een webmention naar <small>optioneel: een blogpost of een andere pose waarop je reageert</small>
           <input name="link" type="url" placeholder="https://…" maxlength="500"></label>
         <button class="hoofd" id="bewaar-knop">Bewaar</button>
